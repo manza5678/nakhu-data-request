@@ -255,11 +255,11 @@ function setupSheets() {
   });
 
   try {
-    SpreadsheetApp.getUi().alert('อัปเดตโครงสร้างชีต v4.0 (Requests, AuditLog, StaffDirectory และ StaffAuth แบบเข้ารหัส 2 ชั้น) พร้อมสร้างคีย์ลับใน ScriptProperties เรียบร้อยแล้วครับ');
+    SpreadsheetApp.getUi().alert('อัปเดตโครงสร้างชีต v4.1 (Requests, AuditLog, StaffDirectory และ StaffAuth แบบเข้ารหัส 2 ชั้น + HOSxP Admin) พร้อมสร้างคีย์ลับใน ScriptProperties เรียบร้อยแล้วครับ');
   } catch (e) {}
   return {
     ok: true,
-    version: '4.0.0',
+    version: '4.1.0',
     columns: REQUEST_HEADERS.length,
     staff_columns: STAFF_HEADERS.length,
     auth_columns: AUTH_HEADERS.length,
@@ -511,7 +511,7 @@ function testWebhookFromMenu() {
     email: '-',
     delivery_channel: 'ส่งทาง LINE',
     delivery_contact: '-',
-    report_title: '[TEST] ทดสอบการแจ้งเตือนจากระบบเว็บขอข้อมูล รพ.นาคู (v4.0)',
+    report_title: '[TEST] ทดสอบการแจ้งเตือนจากระบบเว็บขอข้อมูล รพ.นาคู (v4.1)',
     purpose: 'ทดสอบการส่ง Webhook ที่ลงนาม HMAC-SHA256 เข้า OpenBot',
     usage_scope: 'ใช้ภายในโรงพยาบาลนาคู',
     report_frequency: 'ขอครั้งเดียว (One-time)',
