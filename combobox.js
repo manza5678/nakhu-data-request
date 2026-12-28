@@ -1,4 +1,4 @@
-/* Nakhu Hospital Data Request Portal v3.0 — Searchable Dropdown & Multi-Tag Combobox */
+/* Nakhu Hospital Data Request Portal v5.0 - Searchable Dropdown & Multi-Tag Combobox */
 (function (global) {
   'use strict';
 
@@ -9,6 +9,10 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  function icon(name) {
+    return `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
   }
 
   function norm(s) {
@@ -41,8 +45,8 @@
         mode: 'single',          // 'single' | 'multi'
         items: [],               // Array<{ value, label, code?, sub?, badge?, search?, raw? }>
         maxResults: 60,
-        placeholder: inputEl.getAttribute('placeholder') || 'พิมพ์เพื่อค้นหา หรือกด ▾ เพื่อเลือก...',
-        emptyText: 'ไม่พบรายการที่ตรงกัน — พิมพ์ข้อความเองและใช้งานได้ทันที',
+        placeholder: inputEl.getAttribute('placeholder') || 'พิมพ์เพื่อค้นหา',
+        emptyText: 'ไม่พบในรายการ ใช้ข้อความที่พิมพ์ได้เลย',
         allowFreeText: true,
         normalizeTag: null,      // optional fn(str) => cleaned string for custom tags
         tagSeparator: ',',       // comma splits pasted/typed multi tags
@@ -105,14 +109,16 @@
       this.clearBtn.className = 'cb-btn cb-clear hidden';
       this.clearBtn.title = 'ล้างค่า';
       this.clearBtn.setAttribute('aria-label', 'ล้างค่า');
-      this.clearBtn.textContent = '✕';
+      this.clearBtn.innerHTML = icon('x');
+      this.clearBtn.tabIndex = -1;
 
       this.toggleBtn = document.createElement('button');
       this.toggleBtn.type = 'button';
       this.toggleBtn.className = 'cb-btn cb-toggle';
       this.toggleBtn.title = 'เปิดรายการตัวเลือก';
       this.toggleBtn.setAttribute('aria-label', 'เปิดรายการตัวเลือก');
-      this.toggleBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 20 20" fill="none"><path d="M5 7.5L10 12.5L15 7.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      this.toggleBtn.innerHTML = icon('chevron');
+      this.toggleBtn.tabIndex = -1;
 
       this.actions.appendChild(this.clearBtn);
       this.actions.appendChild(this.toggleBtn);
@@ -130,6 +136,15 @@
       this.menu = document.createElement('div');
       this.menu.className = 'cb-menu hidden';
       this.menu.setAttribute('role', 'listbox');
+      this.menu.id = this.input.id + '-list';
+      this.searchInput.setAttribute('aria-controls', this.menu.id);
+      if (this.opts.mode === 'multi') {
+        // The original input is hidden, so its label must point at the visible search box
+        this.searchInput.id = this.input.id + '-search';
+        const label = document.querySelector(`label[for="${this.input.id}"]`);
+        if (label) label.htmlFor = this.searchInput.id;
+      }
+      this.input._combobox = this;
       this.root.appendChild(this.menu);
 
       this._syncClearVisibility();
@@ -261,6 +276,13 @@
       if (!silent) this._emitChange();
     }
 
+    // Focus without opening the menu, so an error message under the field stays visible
+    focusQuietly() {
+      if (document.activeElement !== this.searchInput) this._suppressNextFocus = true;
+      this.searchInput.focus({ preventScroll: true });
+      this._suppressNextFocus = false;
+    }
+
     open(showAll) {
       this.isOpen = true;
       this.root.classList.add('open');
@@ -275,6 +297,7 @@
       this.root.classList.remove('open');
       this.menu.classList.add('hidden');
       this.searchInput.setAttribute('aria-expanded', 'false');
+      this.searchInput.removeAttribute('aria-activedescendant');
     }
 
     _syncHiddenMultiValue() {
@@ -306,7 +329,7 @@
         const chip = document.createElement('span');
         chip.className = 'cb-tag';
         const shortDisp = tag.display.length > 42 ? tag.display.slice(0, 40) + '…' : tag.display;
-        chip.innerHTML = `<span class="cb-tag-text" title="${escapeHtml(tag.display)}">${escapeHtml(shortDisp)}</span><button type="button" class="cb-tag-del" aria-label="ลบ">✕</button>`;
+        chip.innerHTML = `<span class="cb-tag-text" title="${escapeHtml(tag.display)}">${escapeHtml(shortDisp)}</span><button type="button" class="cb-tag-del" aria-label="ลบ ${escapeHtml(shortDisp)}">${icon('x')}</button>`;
         chip.querySelector('.cb-tag-del').addEventListener('mousedown', (e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -314,7 +337,7 @@
         });
         this.tagsWrap.insertBefore(chip, this.searchInput);
       });
-      this.searchInput.placeholder = this.tags.length ? 'พิมพ์เพิ่มอีกรายการ หรือกด ▾...' : this.opts.placeholder;
+      this.searchInput.placeholder = this.tags.length ? 'เพิ่มรายการ' : this.opts.placeholder;
     }
 
     _filterAndRender(rawQuery) {
@@ -385,8 +408,8 @@
         if (this._customVal) {
           const isAct = this.activeIdx === 0;
           html += `<button type="button" class="cb-option cb-add-custom${isAct ? ' active' : ''}" data-cb-idx="0" data-custom-val="${escapeHtml(this._customVal)}">
-            <div class="cb-opt-main"><strong>+ เพิ่มค่าที่พิมพ์เอง:</strong> <span class="cb-code">${escapeHtml(this._customVal)}</span></div>
-            <div class="cb-opt-sub">กด Enter หรือคลิกที่นี่เพื่อเพิ่มเป็นแท็ก</div>
+            <div class="cb-opt-main"><strong>ใช้คำที่พิมพ์:</strong> <span class="cb-code">${escapeHtml(this._customVal)}</span></div>
+            <div class="cb-opt-sub">กด Enter หรือคลิกเพื่อเพิ่ม</div>
           </button>`;
         }
       } else {
@@ -395,9 +418,9 @@
           const isAct = i === this.activeIdx;
           const codeHtml = it.code ? `<span class="cb-code">${highlightText(it.code, tokens)}</span>` : '';
           const badgeHtml = it.badge ? `<span class="cb-badge">${escapeHtml(it.badge)}</span>` : '';
-          const checkHtml = isSel ? '<span class="cb-check">✓</span>' : '';
+          const checkHtml = isSel ? `<span class="cb-check">${icon('check')}</span>` : '';
           const subHtml = it.sub ? `<div class="cb-opt-sub">${highlightText(it.sub, tokens)}</div>` : '';
-          return `<div class="cb-option${isAct ? ' active' : ''}${isSel ? ' selected' : ''}" role="option" data-cb-idx="${i}">
+          return `<div class="cb-option${isAct ? ' active' : ''}${isSel ? ' selected' : ''}" role="option" id="${this.menu.id}-${i}" aria-selected="${isSel}" data-cb-idx="${i}">
             <div class="cb-opt-row">
               <div class="cb-opt-main">${codeHtml}<span class="cb-opt-label">${highlightText(it.label, tokens)}</span></div>
               <div class="cb-opt-right">${badgeHtml}${checkHtml}</div>
@@ -411,8 +434,8 @@
           const customIdx = this.filtered.length;
           const isAct = this.activeIdx === customIdx;
           html += `<div class="cb-option cb-add-custom${isAct ? ' active' : ''}" role="option" data-cb-idx="${customIdx}" data-custom-val="${escapeHtml(this._customVal)}">
-            <div class="cb-opt-main"><strong>+ เพิ่มค่าที่พิมพ์เอง:</strong> <span class="cb-code">${escapeHtml(this._customVal)}</span></div>
-            <div class="cb-opt-sub">คลิกที่นี่ หรือกดปุ่มลูกศร ▴/▾ เลือกแล้วกด Enter</div>
+            <div class="cb-opt-main"><strong>ใช้คำที่พิมพ์:</strong> <span class="cb-code">${escapeHtml(this._customVal)}</span></div>
+            <div class="cb-opt-sub">คลิกเพื่อเพิ่ม</div>
           </div>`;
         }
       }
@@ -421,7 +444,7 @@
       const footParts = [];
       if (this.items.length) {
         if (this.totalMatched > this.filtered.length) {
-          footParts.push(`แสดง ${this.filtered.length} จาก ${this.totalMatched.toLocaleString('th-TH')} รายการที่ตรง (พิมพ์เพิ่มเพื่อกรองให้แคบลง)`);
+          footParts.push(`แสดง ${this.filtered.length} จาก ${this.totalMatched.toLocaleString('th-TH')} รายการ พิมพ์เพิ่มเพื่อค้นให้แคบลง`);
         } else {
           footParts.push(`พบ ${this.totalMatched.toLocaleString('th-TH')} รายการ`);
         }
@@ -579,7 +602,10 @@
         }
       });
 
-      // Close on outside click
+      // Close when focus leaves (Tab) or on outside click
+      this.root.addEventListener('focusout', (e) => {
+        if (this.isOpen && e.relatedTarget && !this.root.contains(e.relatedTarget)) this.close();
+      });
       document.addEventListener('mousedown', (e) => {
         if (this.isOpen && !this.root.contains(e.target)) {
           // Commit dangling multi text only if user typed a clear code/text? Keep it in searchInput (getValue reads it too!)
@@ -593,7 +619,10 @@
       opts.forEach((el, i) => {
         const isAct = i === this.activeIdx;
         el.classList.toggle('active', isAct);
-        if (isAct) el.scrollIntoView({ block: 'nearest' });
+        if (isAct) {
+          el.scrollIntoView({ block: 'nearest' });
+          if (el.id) this.searchInput.setAttribute('aria-activedescendant', el.id);
+        }
       });
     }
   }

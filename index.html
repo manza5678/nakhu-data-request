@@ -3,987 +3,981 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>ระบบคำขอข้อมูลและรายงาน | โรงพยาบาลนาคู จังหวัดกาฬสินธุ์</title>
+  <title>ระบบคำขอข้อมูล | โรงพยาบาลนาคู จังหวัดกาฬสินธุ์</title>
   <meta name="description" content="ระบบยื่นคำขอข้อมูลและติดตามสถานะรายงานสารสนเทศทางการแพทย์ โรงพยาบาลนาคู จังหวัดกาฬสินธุ์">
-  <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=4.1.0">
+  <meta name="theme-color" content="#2f4bff">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=5.0.0">
+  <script>
+    try { document.documentElement.setAttribute('data-theme', localStorage.getItem('nakhu_theme_v1') || 'light'); } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600&family=Mitr:wght@500;600&display=swap">
+  <link rel="stylesheet" href="styles.css?v=5.0.0">
 </head>
 <body>
-  <div class="silk-bar"></div>
+  <!-- Icon sprite -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.01M12 3.5l9.5 16.5h-19z"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.01"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10 5.7a9 9 0 012-.2c6 0 9.500 6.500 9.500 6.500a17 17 0 01-2.700 3.500M6.300 7.300A16.500 16.500 0 002.500 12S6 18.500 12 18.500a9.300 9.300 0 004.500-1.200M10 10a3 3 0 004 4.200M4 4l16 16"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 019.500 4a8.500 8.500 0 1010.500 10.500z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9.500l6 6 6-6"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4.500H6v15h8M10.500 12h10M17 8.500l3.500 3.500-3.500 3.500"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 00-14.500-3.500L4 9M4 4.500V9h4.500M4 13a8 8 0 0014.500 3.500L20 15M20 19.500V15h-4.500"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 6.500A2.500 2.500 0 016.500 4h11A2.500 2.500 0 0120 6.500v7a2.500 2.500 0 01-2.500 2.500H11l-4.500 4v-4A2.500 2.500 0 014 13.500zM8.500 10v.01M12 10v.01M15.500 10v.01"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.500" y="5.500" width="17" height="13" rx="2.500"/><path d="M4 7.500l8 6 8-6"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.500 7.500a2 2 0 012-2h4l2 2.500h7a2 2 0 012 2v7a2 2 0 01-2 2h-13a2 2 0 01-2-2z"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M12 3.500v9.500M8.500 9.500L12 13l3.500-3.500M4 14v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M12 20S3.500 15 3.500 9A4.500 4.500 0 0112 7a4.500 4.500 0 018.500 2c0 6-8.500 11-8.500 11zM6.500 12h2.500l1.500-2.500 2.500 4.500 1.500-2h3"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 01-8 0zM8 5.500H4.500V7A3.500 3.500 0 008 10.500M16 5.500h3.500V7a3.500 3.500 0 01-3.500 3.500M12 14v3.500M8.500 20h7M10 17.500h4"/></symbol>
+    <symbol id="i-ambulance" viewBox="0 0 24 24"><path d="M3 6.500h11v10H3zM14 10h3.500l3.500 3.500v3h-7M8.500 9v5M6 11.500h5"/><circle cx="7" cy="17.500" r="2" fill="var(--ci)"/><circle cx="17" cy="17.500" r="2" fill="var(--ci)"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 7v5.500l3.500 2"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9.500 3.500h5M10.500 3.500V10L5 18a1.700 1.700 0 001.500 2.500h11A1.700 1.700 0 0019 18l-5.500-8V3.500M7.500 15h9"/></symbol>
+    <symbol id="i-hospital" viewBox="0 0 24 24"><path d="M5 20.500V5.500a2 2 0 012-2h10a2 2 0 012 2v15M3 20.500h18M12 7v5M9.500 9.500h5M10 20.500V16h4v4.500"/></symbol>
+    <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3.500 9.500L12 4l8.500 5.500zM5 20h14M6.500 12.500V17M12 12.500V17M17.500 12.500V17"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.500 20c.7-4 3.500-6 7.500-6s6.800 2 7.500 6"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 19c.6-3.500 3-5 6.500-5s5.900 1.500 6.500 5M15.500 5.200a3.500 3.500 0 010 6.600M18 14.500c2 .7 3.200 2.200 3.500 4.500"/></symbol>
+    <symbol id="i-siren" viewBox="0 0 24 24"><path d="M6.500 16v-4a5.500 5.500 0 0111 0v4M4.500 19.500h15M5.500 16h13v3.500h-13zM12 3.500V2M4.500 6L3.500 5M19.500 6l1-1"/></symbol>
+    <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3.500 5v14M3.500 16h17M20.500 19v-5a3 3 0 00-3-3H10v5"/><circle cx="6.800" cy="12" r="1.800"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6 7-11.500a7 7 0 10-14 0C5 15 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M3.500 6.500l5.500-2 6 2 5.500-2v13l-5.500 2-6-2-5.500 2zM9 4.500v13M15 6.500v13"/></symbol>
+    <symbol id="i-house" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 9.500V20h12V9.500M10 20v-5.500h4V20"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4.500"/><path d="M12 12v.01"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 4l8.500 4.500L12 13 3.500 8.500zM3.500 12.500L12 17l8.500-4.500M3.500 16.500L12 21l8.500-4.500"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.800"/></symbol>
+    <symbol id="i-cal-out" viewBox="0 0 24 24"><rect x="4" y="5.500" width="16" height="14.500" rx="2.500"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M9 15l2 2 4-4"/></symbol>
+    <symbol id="i-cal-in" viewBox="0 0 24 24"><rect x="4" y="5.500" width="16" height="14.500" rx="2.500"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M12 12.500v5M9.500 15h5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16M7 16.500v-5M12 16.500v-11M17 16.500v-8"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2"/><circle cx="6" cy="16.500" r="2"/><path d="M11.500 7H20M11.500 16.500H20"/></symbol>
+    <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.500"/><path d="M4 9.500h16M4 14.700h16M10 9.500V20"/></symbol>
+    <symbol id="i-braces" viewBox="0 0 24 24"><path d="M9 4.500c-2.500 0-3 1-3 3v2c0 1.500-.8 2.500-2 2.500 1.200 0 2 1 2 2.500v2c0 2 .5 3 3 3M15 4.500c2.500 0 3 1 3 3v2c0 1.500.8 2.500 2 2.500-1.200 0-2 1-2 2.500v2c0 2-.5 3-3 3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 5.500a2 2 0 012-2h6l4.500 4.500v10.500a2 2 0 01-2 2H8a2 2 0 01-2-2zM13.500 4v4.500H18M9 13h6M9 16.500h4"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4.500L16 4.500a2 2 0 013 0l.5.500a2 2 0 010 3L8.500 19zM14 6.500L17.500 10"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 7h9M17.500 7H20M4 17h2.500M11 17h9"/><circle cx="15" cy="7" r="2.300"/><circle cx="8.800" cy="17" r="2.300"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M20.500 3.500L3.500 10l7 3.500 3.500 7zM10.500 13.500l4-4"/></symbol>
+    <symbol id="i-plus-doc" viewBox="0 0 24 24"><path d="M6 5.500a2 2 0 012-2h8a2 2 0 012 2v13a2 2 0 01-2 2H8a2 2 0 01-2-2zM12 8.500v7M8.500 12h7"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.500"/><circle cx="18" cy="6" r="2.500"/><path d="M8.500 18H15a3 3 0 000-6H9a3 3 0 010-6h6.500"/></symbol>
+    <symbol id="art-mascot" viewBox="0 0 260 250">
+      <path d="M92 214v22M168 214v22" stroke="var(--m-back)" stroke-width="13" stroke-linecap="round"/>
+      <path d="M82 240h20M158 240h20" stroke="var(--m-shoe)" stroke-width="16" stroke-linecap="round"/>
+      <path d="M34 78a18 18 0 0118-18h42c7 0 12 3 15 8l7 11h92a18 18 0 0118 18v100a18 18 0 01-18 18H52a18 18 0 01-18-18z" fill="var(--m-back)"/>
+      <g transform="rotate(7 160 80)"><rect x="112" y="26" width="92" height="120" rx="12" fill="#dfe5ff"/></g>
+      <g transform="rotate(-5 110 80)">
+        <rect x="58" y="14" width="112" height="130" rx="13" fill="#fff"/>
+        <path d="M76 36h40" stroke="#1b1d3a" stroke-width="8" stroke-linecap="round"/>
+        <path d="M80 92V74M100 92V62M120 92V70M140 92V50" stroke-width="12" stroke-linecap="round" stroke="#2f4bff"/>
+        <path d="M100 92V62" stroke="#ff7557" stroke-width="12" stroke-linecap="round"/>
+        <path d="M140 92V50" stroke="#2fd0a5" stroke-width="12" stroke-linecap="round"/>
+      </g>
+      <path d="M22 122a18 18 0 0118-20h180a18 18 0 0118 20l-8 82a18 18 0 01-18 16H48a18 18 0 01-18-16z" fill="var(--m-front)"/>
+      <ellipse cx="100" cy="152" rx="8" ry="10.500" fill="var(--m-face)"/><ellipse cx="160" cy="152" rx="8" ry="10.500" fill="var(--m-face)"/>
+      <circle cx="103" cy="148" r="3" fill="var(--m-front)"/><circle cx="163" cy="148" r="3" fill="var(--m-front)"/>
+      <path d="M113 170c3 15 31 15 34 0z" fill="var(--m-face)" stroke="var(--m-face)" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M122 179c4-4 12-4 16 0-3 4-13 4-16 0z" fill="#ff7557"/>
+      <ellipse cx="78" cy="172" rx="11" ry="7" fill="var(--m-cheek)"/><ellipse cx="182" cy="172" rx="11" ry="7" fill="var(--m-cheek)"/>
+    </symbol>
+    <symbol id="art-lens" viewBox="0 0 120 120">
+      <path d="M76 76l28 28" stroke="var(--lens)" stroke-width="17" stroke-linecap="round"/>
+      <circle cx="50" cy="50" r="36" fill="#fff" fill-opacity=".88" stroke="var(--lens)" stroke-width="11"/>
+      <path d="M32 48a18 18 0 0116-16" stroke="#9fb0ff" stroke-width="7" stroke-linecap="round" fill="none"/>
+    </symbol>
+    <symbol id="art-tick" viewBox="0 0 100 100">
+      <g fill="var(--tick)"><circle cx="50" cy="50" r="38"/><circle cx="84.0" cy="50.0" r="12.500"/><circle cx="77.5" cy="70.0" r="12.500"/><circle cx="60.5" cy="82.3" r="12.500"/><circle cx="39.5" cy="82.3" r="12.500"/><circle cx="22.5" cy="70.0" r="12.500"/><circle cx="16.0" cy="50.0" r="12.500"/><circle cx="22.5" cy="30.0" r="12.500"/><circle cx="39.5" cy="17.7" r="12.500"/><circle cx="60.5" cy="17.7" r="12.500"/><circle cx="77.5" cy="30.0" r="12.500"/></g>
+      <path d="M32 51l13 13 24-27" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="art-spark" viewBox="0 0 40 40"><path d="M20 2c2 12 6 16 18 18-12 2-16 6-18 18-2-12-6-16-18-18 12-2 16-6 18-18z" fill="currentColor"/></symbol>
+  </svg>
 
-  <header class="topbar">
+  <!-- ==================== TOP BAR ==================== -->
+  <header class="topbar hidden" id="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#request" onclick="switchTab('request');return false;">
-        <img class="brand-logo" src="icon.svg" alt="ตรา รพ.นาคู">
-        <div>
-          <div class="brand-title">ระบบคำขอข้อมูล รพ.นาคู</div>
-          <div class="brand-sub">กลุ่มงานสารสนเทศทางการแพทย์ โรงพยาบาลนาคู จ.กาฬสินธุ์</div>
-        </div>
+        <img class="brand-logo" src="icon.svg?v=5.0.0" alt="" width="38" height="38">
+        <span class="brand-text">
+          <span class="brand-title">ระบบคำขอข้อมูล</span>
+          <span class="brand-sub">โรงพยาบาลนาคู จังหวัดกาฬสินธุ์</span>
+        </span>
       </a>
 
+      <nav class="nav-tabs hidden" id="main-nav-tabs" aria-label="เมนูหลัก">
+        <button type="button" class="nav-tab active" data-tab="request" id="tab-btn-request" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-plus-doc"/></svg>ยื่นคำขอ</button>
+        <button type="button" class="nav-tab" data-tab="track" id="tab-btn-track"><svg class="icon" aria-hidden="true"><use href="#i-route"/></svg>ติดตามสถานะ</button>
+        <button type="button" class="nav-tab hidden" data-tab="admin" id="tab-btn-admin"><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg>จัดการคำขอ <span class="count hidden" id="admin-pending-pill" title="คำขอที่รอพิจารณา">0</span></button>
+      </nav>
+
       <div class="top-actions">
-        <nav class="nav-tabs hidden" id="main-nav-tabs" aria-label="เมนูหลัก">
-          <button type="button" class="nav-tab active" data-tab="request" id="tab-btn-request">ยื่นคำขอใหม่</button>
-          <button type="button" class="nav-tab" data-tab="track" id="tab-btn-track">ติดตามสถานะ</button>
-          <button type="button" class="nav-tab hidden" data-tab="admin" id="tab-btn-admin">👑 ผู้ดูแล <span class="tab-count hidden" id="admin-pending-pill">0</span></button>
-        </nav>
-        <div class="user-pill hidden" id="user-menu">
-          <span class="user-pill-name" id="top-user-name">-</span>
-          <button type="button" class="btn-logout" id="btn-logout" title="ออกจากระบบ">ออกจากระบบ</button>
+        <div class="user-menu hidden" id="user-menu">
+          <span class="user-name" id="top-user-name">-</span>
+          <button type="button" class="btn-quiet" id="btn-logout"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg><span>ออกจากระบบ</span></button>
         </div>
-        <button type="button" class="icon-btn" id="theme-toggle" title="สลับธีมสว่าง/มืด" aria-label="สลับธีม">🌙</button>
+        <button type="button" class="icon-btn" data-theme-toggle aria-label="เปลี่ยนเป็นหน้าจอสีเข้ม"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
       </div>
     </div>
   </header>
 
-  <main class="container">
-    <!-- ==================== AUTH GATE: MANDATORY HOSxP LOGIN ==================== -->
+  <main id="main">
+    <!-- ==================== SIGN IN ==================== -->
     <section id="auth-gate" class="auth-gate">
-      <div class="card auth-card">
-        <div class="auth-head">
-          <img class="auth-logo" src="icon.svg" alt="ตรา รพ.นาคู">
-          <h1>เข้าสู่ระบบคำขอข้อมูล รพ.นาคู</h1>
-          <p>กรุณาลงชื่อเข้าใช้ด้วย <strong>Username</strong> และ <strong>Password</strong> เดียวกับระบบ <strong>HOSxP</strong> ของโรงพยาบาลนาคู</p>
-          <div class="auth-status-row">
-            <span class="pill-badge" id="login-api-badge"><span class="conn-dot" id="login-api-dot"></span> <span id="login-api-text">กำลังตรวจการเชื่อมต่อระบบล็อกอิน...</span></span>
-          </div>
+      <div class="auth-art">
+        <div class="auth-brand">
+          <img src="icon.svg?v=5.0.0" alt="" width="42" height="42">
+          <span>โรงพยาบาลนาคู</span>
         </div>
+        <p class="auth-slogan">ขอข้อมูลง่าย<br>ตามงานได้ทุกขั้น</p>
+        <svg class="auth-scene" viewBox="0 0 560 430" aria-hidden="true" focusable="false">
+          <circle cx="280" cy="250" r="176" fill="#5069ff"/>
+          <ellipse cx="280" cy="416" rx="128" ry="11" fill="#1f35cf"/>
+          <use href="#art-mascot" x="138" y="142" width="284" height="273"/>
+          <g class="float f1">
+            <rect x="26" y="62" width="128" height="128" rx="30" fill="#fff"/>
+            <g fill="none" stroke-width="19"><circle cx="90" cy="126" r="33" stroke="#e3e8ff"/><path d="M90 93a33 33 0 0131 44" stroke="#ff7557"/><path d="M121 137a33 33 0 01-58 8" stroke="#ffd234"/><path d="M63 145a33 33 0 0127-52" stroke="#2fd0a5"/></g>
+          </g>
+          <g class="float f2">
+            <rect x="412" y="40" width="116" height="116" rx="30" fill="#ff7557"/>
+            <path d="M470 131s-37-20-37-45a19 19 0 0137-8 19 19 0 0137 8c0 25-37 45-37 45z" fill="#fff"/>
+            <path d="M444 97h13l7-12 11 22 7-10h14" fill="none" stroke="#ff7557" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+          <g class="float f3">
+            <rect x="420" y="226" width="126" height="92" rx="26" fill="#2fd0a5"/><path d="M438 306l-14 30 38-20z" fill="#2fd0a5"/>
+            <path d="M462 272l15 15 28-31" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+          <g class="float f4"><use href="#art-lens" x="22" y="250" width="124" height="124"/></g>
+          <g color="#ffd234"><use href="#art-spark" x="228" y="34" width="44" height="44"/></g>
+          <g color="#b9a5ff"><use href="#art-spark" x="352" y="94" width="28" height="28"/><use href="#art-spark" x="160" y="376" width="24" height="24"/></g>
+        </svg>
+      </div>
 
-        <div id="auth-checking-box" class="alert-box info hidden" style="margin-bottom:14px;">
-          <div>กำลังตรวจสอบสิทธิ์การเข้าใช้งาน HOSxP ของคุณ...</div>
-        </div>
+      <div class="auth-main">
+        <button type="button" class="icon-btn auth-theme" data-theme-toggle aria-label="เปลี่ยนเป็นหน้าจอสีเข้ม"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+        <div class="auth-form-wrap">
+          <h1>ระบบคำขอข้อมูล</h1>
+          <p class="auth-help">เข้าสู่ระบบด้วยบัญชี HOSxP ของคุณ</p>
 
-        <form id="login-form" novalidate>
-          <div class="field" style="margin-bottom:14px;">
-            <label for="login-username">ชื่อผู้ใช้ HOSxP (Username) <span class="req">*</span></label>
-            <input type="text" id="login-username" name="username" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="กรอก Username ที่ใช้เข้าโปรแกรม HOSxP">
+          <div id="auth-checking-box" class="alert info hidden" role="status">
+            <span class="spinner" aria-hidden="true"></span>
+            <div>กำลังตรวจสอบการเข้าสู่ระบบของคุณ</div>
           </div>
 
-          <div class="field" style="margin-bottom:14px;">
-            <label for="login-password">รหัสผ่าน HOSxP (Password) <span class="req">*</span></label>
-            <div class="pw-wrap">
-              <input type="password" id="login-password" name="password" required autocomplete="current-password" placeholder="กรอกรหัสผ่าน HOSxP ของคุณ">
-              <button type="button" class="pw-toggle" id="btn-toggle-pw" aria-label="แสดงหรือซ่อนรหัสผ่าน" title="แสดง/ซ่อนรหัสผ่าน">👁️</button>
+          <form id="login-form" novalidate>
+            <div class="field">
+              <label for="login-username">ชื่อผู้ใช้</label>
+              <input type="text" id="login-username" name="username" required autocomplete="username" autocapitalize="none" spellcheck="false">
             </div>
-          </div>
+            <div class="field">
+              <label for="login-password">รหัสผ่าน</label>
+              <div class="pw-wrap">
+                <input type="password" id="login-password" name="password" required autocomplete="current-password">
+                <button type="button" class="pw-toggle" id="btn-toggle-pw" aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button>
+              </div>
+            </div>
+            <label class="check-row">
+              <input type="checkbox" id="login-remember">
+              <span>ให้อยู่ในระบบต่ออีก 12 ชั่วโมง<small>ไม่ควรเลือกหากใช้คอมพิวเตอร์ส่วนกลาง</small></span>
+            </label>
 
-          <label class="remember-row">
-            <input type="checkbox" id="login-remember">
-            <span>จำการเข้าสู่ระบบบนเครื่องนี้ไว้ 12 ชั่วโมง <small>(แนะนำไม่ติ๊กหากใช้คอมพิวเตอร์ส่วนกลางในห้องตรวจ/วอร์ด)</small></span>
-          </label>
+            <div id="login-error" class="alert danger hidden" role="alert"></div>
 
-          <div id="login-error" class="alert-box danger hidden" style="margin-top:12px;"></div>
+            <button type="submit" class="btn btn-primary btn-block" id="btn-login-submit">เข้าสู่ระบบ</button>
+          </form>
 
-          <button type="submit" class="btn btn-primary auth-submit-btn" id="btn-login-submit">
-            เข้าสู่ระบบด้วยบัญชี HOSxP
-          </button>
-        </form>
-
-        <div class="auth-foot">
-          <div>🔒 ยืนยันตัวตนด้วยบัญชี HOSxP • เข้ารหัสความปลอดภัย 2 ชั้น • ไม่เก็บรหัสผ่านจริงและไม่ต้องใช้รหัสกลาง รพ.</div>
-          <div style="margin-top:4px;">หากเพิ่งเปลี่ยนรหัสผ่าน HOSxP ใหม่แล้วยังเข้าไม่ได้ กรุณาแจ้งฝ่ายสารสนเทศเพื่อซิงก์บัญชีล่าสุด</div>
+          <p class="auth-note">เพิ่งเปลี่ยนรหัสผ่าน HOSxP แล้วเข้าไม่ได้ กรุณาแจ้งฝ่ายสารสนเทศให้ปรับบัญชีให้ตรงกัน</p>
+          <p class="sys-line" id="login-api-badge"><span class="conn-dot" id="login-api-dot"></span><span id="login-api-text">กำลังตรวจสอบการเชื่อมต่อ</span></p>
         </div>
       </div>
     </section>
 
-    <!-- ==================== AUTHENTICATED APP SHELL ==================== -->
-    <div id="app-shell" class="hidden">
-    <section class="hero">
-      <div>
-        <h1>ใบคำขอข้อมูลและรายงานทางการแพทย์</h1>
-        <p>ยื่นคำขอให้ฝ่ายสารสนเทศดึงข้อมูลจากฐาน HOSxP รองรับทั้งสถิติโรค จัดอันดับ Top N ส่งต่อ ตัวชี้วัดเวลารอคอย และข้อมูลแล็บ/ยา พร้อมติดตามสถานะคิวออนไลน์ได้ทันที</p>
-        <div class="hero-badges">
-          <span class="pill-badge" id="api-status-badge"><span class="conn-dot" id="api-dot"></span> <span id="api-status-text">กำลังตรวจการเชื่อมต่อ...</span></span>
-          <span class="pill-badge teal" id="lookup-status-badge">กำลังโหลดฐานค้นหา HOSxP...</span>
-          <span class="pill-badge teal">🔐 ยืนยันตัวตนด้วยบัญชี HOSxP แล้ว</span>
-          <span class="pill-badge gold">ไม่เปิดเผยข้อมูลผู้ป่วยบนหน้าเว็บ (PDPA)</span>
+    <!-- ==================== APP ==================== -->
+    <div id="app-shell" class="container hidden">
+
+      <!-- ==================== VIEW 1: REQUEST FORM ==================== -->
+      <section id="view-request" class="view active">
+        <div id="api-missing-alert" class="alert warn hidden">
+          <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+          <div>ระบบยังไม่ได้เชื่อมต่อกับฐานเก็บคำขอ กรุณาแจ้งฝ่ายสารสนเทศ (ยังไม่ได้ตั้งค่า <code>API_URL</code> ใน <code>config.js</code>)</div>
         </div>
-      </div>
-    </section>
 
-    <!-- ==================== VIEW 1: SUBMIT FORM ==================== -->
-    <section id="view-request" class="view active">
-      <div id="api-missing-alert" class="alert-box warn hidden" style="margin-bottom:16px;">
-        <div><strong>ยังไม่ได้ผูก URL หลังบ้าน Google Apps Script:</strong> กรุณากรอกค่า <code>API_URL</code> ในไฟล์ <code>config.js</code> ก่อนใช้งานจริง</div>
-      </div>
-
-      <!-- Receipt shown after successful submission -->
-      <div id="receipt-card" class="card receipt-card hidden">
-        <div style="font-size:2.3rem;line-height:1;">✅</div>
-        <h2 style="margin:8px 0 4px;">บันทึกคำขอข้อมูลเรียบร้อยแล้ว</h2>
-        <p style="margin:0;color:var(--muted);">กรุณาเก็บรหัสคำขอนี้ไว้สำหรับติดตามสถานะความคืบหน้าบนหน้าเว็บ</p>
-        <div class="receipt-id" id="receipt-id">REQ-70-0001</div>
-        <div style="margin:8px 0 14px;">
-          <span class="status-badge status-pending">รอพิจารณาอนุมัติ</span>
-          <span id="receipt-webhook-badge" class="pill-badge" style="margin-left:6px;"></span>
-        </div>
-        <div id="receipt-details" class="summary-box receipt-meta"></div>
-        <div class="btn-row" style="justify-content:center;margin-top:20px;">
-          <button type="button" class="btn btn-secondary" id="btn-copy-id">คัดลอกรหัสคำขอ</button>
-          <button type="button" class="btn btn-secondary" id="btn-copy-link">คัดลอกลิงก์ติดตาม</button>
-          <button type="button" class="btn btn-secondary" onclick="window.print()">พิมพ์ใบคำขอ</button>
-          <button type="button" class="btn btn-primary" id="btn-go-track">ดูสถานะคำขอนี้</button>
-          <button type="button" class="btn btn-secondary" id="btn-new-request">ยื่นคำขอรายการใหม่</button>
-        </div>
-      </div>
-
-      <form id="request-form" novalidate>
-        <!-- Honeypot anti-spam -->
-        <input type="text" name="website" id="f-website" class="honeypot" tabindex="-1" autocomplete="off">
-
-        <!-- SECTION 1 -->
-        <div class="card">
-          <div class="section-head">
-            <div class="section-num">1</div>
-            <div>
-              <h2>ข้อมูลผู้ขอและช่องทางรับไฟล์รายงาน</h2>
-              <p>เบอร์โทรและช่องทางติดต่อเก็บไว้สำหรับฝ่ายสารสนเทศติดต่อกลับและส่งไฟล์เท่านั้น ไม่แสดงบนหน้าติดตามสถานะสาธารณะ</p>
+        <!-- Receipt -->
+        <div id="receipt-card" class="receipt hidden" tabindex="-1">
+          <div class="print-head">
+            <img src="icon.svg?v=5.0.0" alt="" width="46" height="46">
+            <div><strong>ใบคำขอข้อมูลและรายงาน</strong><span>โรงพยาบาลนาคู จังหวัดกาฬสินธุ์</span></div>
+          </div>
+          <div class="receipt-top">
+            <svg class="receipt-mark" viewBox="0 0 420 220" aria-hidden="true" focusable="false">
+              <circle cx="210" cy="108" r="106" fill="var(--blue-bg)"/>
+              <use href="#art-mascot" x="102" y="2" width="216" height="208"/>
+              <use href="#art-tick" x="280" y="92" width="78" height="78"/>
+              <g fill="none" stroke-width="10" stroke-linecap="round"><path d="M42 58l14 12" stroke="#ff7557"/><path d="M370 40l-10 16" stroke="#2fd0a5"/><path d="M62 150l-18 6" stroke="#2fd0a5"/><path d="M396 126l14 4" stroke="#ff7557"/></g>
+              <g fill="#b9a5ff"><circle cx="84" cy="24" r="8"/><circle cx="392" cy="82" r="7"/><circle cx="24" cy="108" r="7"/></g>
+              <g color="#ffd234"><use href="#art-spark" x="70" y="82" width="36" height="36"/><use href="#art-spark" x="318" y="14" width="34" height="34"/></g>
+            </svg>
+            <h1>ส่งคำขอเรียบร้อยแล้ว</h1>
+            <p>เก็บรหัสนี้ไว้ใช้ติดตามสถานะและอ้างอิงกับฝ่ายสารสนเทศ</p>
+            <div class="receipt-code">
+              <span id="receipt-id">REQ-70-0001</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-id">คัดลอกรหัส</button>
             </div>
+            <p class="receipt-state"><span class="status-badge status-pending">รอพิจารณา</span> <span id="receipt-webhook-badge" class="receipt-wh"></span></p>
           </div>
 
-          <!-- Logged-in HOSxP Staff Identity Banner -->
-          <div id="logged-in-banner" class="staff-bar unlocked">
-            <div class="staff-bar-info">
-              <div class="staff-bar-icon">🪪</div>
-              <div>
-                <div class="staff-bar-title" id="logged-in-title">เข้าสู่ระบบด้วยบัญชี HOSxP แล้ว</div>
-                <div class="staff-bar-sub" id="logged-in-sub">เติมข้อมูลผู้ขอและปลดล็อกสมุดรายชื่อเจ้าหน้าที่ รพ.นาคู อัตโนมัติแล้ว</div>
-              </div>
-            </div>
-            <div class="staff-bar-controls">
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-fill-my-profile">ใช้ข้อมูลของฉัน</button>
-            </div>
+          <div class="next-steps">
+            <h2>ขั้นตอนต่อไป</h2>
+            <ol>
+              <li>ฝ่ายสารสนเทศตรวจสอบคำขอ หากต้องการข้อมูลเพิ่มจะติดต่อกลับตามเบอร์ที่ให้ไว้</li>
+              <li>เมื่ออนุมัติแล้วจึงเริ่มจัดทำรายงาน ดูความคืบหน้าได้ที่หน้าติดตามสถานะ</li>
+              <li id="receipt-delivery-step">รับไฟล์รายงานตามช่องทางที่เลือกไว้</li>
+            </ol>
           </div>
 
-          <div class="grid">
-            <div class="field">
-              <label for="f-name">ชื่อ-สกุลผู้ขอ <span class="req">*</span></label>
-              <input type="text" id="f-name" required placeholder="พิมพ์ชื่อ-สกุลเพื่อค้นหา หรือกด ▾ เลือกจากสมุดรายชื่อ รพ.นาคู">
-              <div class="hint ok" id="name-hint">✓ เติมจากบัญชี HOSxP ของคุณอัตโนมัติ (พิมพ์ค้นหาหรือกด ▾ หากยื่นคำขอแทนเพื่อนร่วมงาน)</div>
-            </div>
-            <div class="field">
-              <label for="f-position">ตำแหน่ง <span class="req">*</span></label>
-              <input type="text" id="f-position" required placeholder="พิมพ์ค้นหา หรือกด ▾ เพื่อเลือกตำแหน่งจากฐาน HOSxP">
-              <div class="hint">ค้นหาจากตำแหน่งงานจริงใน HOSxP หรือพิมพ์ระบุเองได้</div>
-            </div>
-            <div class="field">
-              <label for="f-dept">หน่วยงาน / กลุ่มงาน <span class="req">*</span></label>
-              <input type="text" id="f-dept" required placeholder="พิมพ์ค้นหา หรือกด ▾ เพื่อเลือกกลุ่มงาน / แผนก HOSxP">
-              <div class="hint">รวม 18 กลุ่มงาน รพ.นาคู และแผนก/จุดบริการจาก HOSxP (พิมพ์ชื่ออื่นเองได้)</div>
-            </div>
-            <div class="field">
-              <label for="f-phone">เบอร์โทรศัพท์ติดต่อ <span class="req">*</span></label>
-              <input type="tel" id="f-phone" required placeholder="เช่น 0812345678 หรือเบอร์ภายใน รพ.">
-              <div class="hint" id="phone-hint">เติมให้อัตโนมัติหากบันทึกไว้ในสมุดรายชื่อ รพ. หรือพิมพ์ครั้งเดียวเครื่องจะจำไว้ให้เลือกซ้ำได้</div>
-            </div>
+          <div class="btn-row receipt-actions">
+            <button type="button" class="btn btn-primary" id="btn-go-track">ติดตามคำขอนี้</button>
+            <button type="button" class="btn btn-secondary" onclick="window.print()">พิมพ์ใบคำขอ</button>
+            <button type="button" class="btn btn-secondary" id="btn-copy-link">คัดลอกลิงก์ติดตาม</button>
+            <button type="button" class="btn btn-secondary" id="btn-new-request">ยื่นคำขอใหม่</button>
+          </div>
 
-            <div class="field full">
-              <span class="field-label">ช่องทางรับไฟล์รายงานเมื่อจัดทำเสร็จ <span class="req">*</span></span>
-              <div class="choice-grid cols-4">
-                <label class="choice-card">
-                  <input type="radio" name="delivery_channel" value="ส่งทาง LINE" checked>
-                  <div><div class="choice-title">ส่งทาง LINE</div><div class="choice-desc">ไลน์ส่วนตัว / กลุ่มงาน</div></div>
-                </label>
-                <label class="choice-card">
-                  <input type="radio" name="delivery_channel" value="ส่งทางอีเมล">
-                  <div><div class="choice-title">ส่งทางอีเมล</div><div class="choice-desc">แนบไฟล์ส่งเข้าเมล</div></div>
-                </label>
-                <label class="choice-card">
-                  <input type="radio" name="delivery_channel" value="โฟลเดอร์แชร์ รพ.">
-                  <div><div class="choice-title">โฟลเดอร์แชร์ รพ.</div><div class="choice-desc">วางในเครือข่ายภายใน</div></div>
-                </label>
-                <label class="choice-card">
-                  <input type="radio" name="delivery_channel" value="รับไฟล์ด้วยตนเอง">
-                  <div><div class="choice-title">รับด้วยตนเอง</div><div class="choice-desc">ติดต่อฝ่ายสารสนเทศ</div></div>
-                </label>
-              </div>
-              <div class="inline-extra" id="delivery-contact-wrap">
-                <label for="f-delivery-contact" id="delivery-contact-label" style="font-size:0.83rem;font-weight:600;display:block;margin-bottom:5px;">ชื่อ LINE / กลุ่ม LINE หรือเบอร์ที่แอดได้ <span class="req" id="delivery-contact-req">*</span></label>
-                <input type="text" id="f-delivery-contact" placeholder="เช่น ไลน์กลุ่มงานปฐมภูมิ หรือเบอร์เดียวกับด้านบน">
-                <div class="hint" id="delivery-contact-hint">หน้าเว็บจะอัปเดตสถานะความคืบหน้าให้ทราบ ส่วนไฟล์รายงานจะส่งให้ตามช่องทางที่ระบุนี้</div>
-              </div>
-            </div>
+          <h2 class="receipt-sub">รายละเอียดคำขอ</h2>
+          <div id="receipt-details"></div>
+
+          <div class="print-sign">
+            <div><span></span>ผู้ขอข้อมูล<br>วันที่ ......../......../........</div>
+            <div><span></span>หัวหน้าหน่วยงาน<br>วันที่ ......../......../........</div>
+            <div><span></span>ฝ่ายสารสนเทศ<br>วันที่ ......../......../........</div>
           </div>
         </div>
 
-        <!-- SECTION 2 -->
-        <div class="card">
-          <div class="section-head">
-            <div class="section-num">2</div>
-            <div>
-              <h2>รายละเอียดของรายงาน การนำไปใช้ และกำหนดส่ง</h2>
-              <p>ระบุหัวข้อ เป้าหมาย ขอบเขตการเผยแพร่ และตัวอย่างอ้างอิง เพื่อให้จัดคิวและวางโครงตารางได้ตรงใจตั้งแต่รอบแรก</p>
+        <!-- Form -->
+        <div id="request-layout" class="request-layout">
+          <div class="page-head hero hero-request">
+            <div class="hero-text">
+              <h1>ยื่นคำขอข้อมูล</h1>
+              <p>กรอกทีละขั้น ช่องที่มีเครื่องหมาย <span class="req">*</span> จำเป็นต้องกรอก</p>
             </div>
-          </div>
-          <div class="grid">
-            <div class="field full">
-              <label for="f-title">ชื่อรายงาน / หัวข้อเรื่อง <span class="req">*</span></label>
-              <input type="text" id="f-title" required placeholder="เช่น จำนวนผู้ป่วยนอกโรคปอดอุดกั้นเรื้อรัง (J449) และโรคหืด (J459) อ.นาคู ปีงบ 2569">
-            </div>
-            <div class="field full">
-              <label for="f-purpose">วัตถุประสงค์ในการนำข้อมูลไปใช้ <span class="req">*</span></label>
-              <div class="chip-row" id="purpose-chips">
-                <button type="button" class="chip-btn" data-add="ใช้ตอบตัวชี้วัดและแบบประเมินคุณภาพ (HA)">ตอบ HA</button>
-                <button type="button" class="chip-btn" data-add="ใช้จัดทำรายงานส่ง สสจ. / เขตสุขภาพ">รายงาน สสจ./เขต</button>
-                <button type="button" class="chip-btn" data-add="ใช้วางแผนการดูแลและติดตามผู้ป่วยในพื้นที่">วางแผนดูแลผู้ป่วย</button>
-                <button type="button" class="chip-btn" data-add="ใช้ประกอบการทำวิจัย / งาน R2R / นำเสนอวิชาการ">วิจัย / R2R</button>
-                <button type="button" class="chip-btn" data-add="ใช้บริหารจัดการและวางแผนงบประมาณหน่วยงาน">บริหารจัดการ</button>
-              </div>
-              <textarea id="f-purpose" required placeholder="อธิบายสั้นๆ ว่าจะนำข้อมูลชุดนี้ไปใช้ทำอะไร"></textarea>
-            </div>
-
-            <div class="field full">
-              <span class="field-label">ขอบเขตการนำข้อมูลไปใช้ต่อ <span class="req">*</span></span>
-              <div class="choice-grid cols-3">
-                <label class="choice-card">
-                  <input type="radio" name="usage_scope" value="ใช้ภายในโรงพยาบาลนาคู" checked>
-                  <div><div class="choice-title">ใช้ภายใน รพ.นาคู</div><div class="choice-desc">บริหารงาน / ดูแลผู้ป่วย / HA</div></div>
-                </label>
-                <label class="choice-card">
-                  <input type="radio" name="usage_scope" value="ส่ง สสจ. / เขตสุขภาพ / หน่วยงานรัฐ">
-                  <div><div class="choice-title">ส่ง สสจ. / เขตสุขภาพ</div><div class="choice-desc">รายงานตามสายงานราชการ</div></div>
-                </label>
-                <label class="choice-card">
-                  <input type="radio" name="usage_scope" value="เผยแพร่ภายนอก / วิจัย / วิชาการ">
-                  <div><div class="choice-title">ภายนอก / วิจัย / วิชาการ</div><div class="choice-desc">นำเสนอหรือส่งหน่วยงานภายนอก</div></div>
-                </label>
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="f-deadline">กำหนดส่ง (วันที่ต้องการได้รับรายงาน) <span class="req">*</span></label>
-              <input type="date" id="f-deadline" required>
-              <div class="chip-row" id="deadline-chips">
-                <button type="button" class="chip-btn" data-days="1">พรุ่งนี้ (ด่วน)</button>
-                <button type="button" class="chip-btn" data-days="3">ภายใน 3 วัน</button>
-                <button type="button" class="chip-btn" data-days="7">ภายใน 7 วัน</button>
-                <button type="button" class="chip-btn" data-days="14">ภายใน 14 วัน</button>
-              </div>
-              <div class="hint ok" id="deadline-thai"></div>
-              <div class="inline-extra hidden" id="urgency-wrap">
-                <label for="f-urgency-reason" style="font-size:0.83rem;font-weight:600;color:var(--st-need-fg);display:block;margin-bottom:4px;">เหตุผลความเร่งด่วน (ภายใน 2 วัน) <span class="req">*</span></label>
-                <input type="text" id="f-urgency-reason" placeholder="เช่น ใช้เข้าประชุมพรุ่งนี้เช้า / ส่ง สสจ. ภายใน 16.00 น.">
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="f-frequency">ความถี่ในการขอรายงาน</label>
-              <select id="f-frequency">
-                <option value="ขอครั้งเดียว (One-time)">ขอครั้งเดียว (One-time)</option>
-                <option value="ขอประจำทุกเดือน">ขอประจำทุกเดือน</option>
-                <option value="ขอประจำทุกไตรมาส">ขอประจำทุกไตรมาส</option>
-                <option value="ขอประจำทุกปีงบประมาณ">ขอประจำทุกปีงบประมาณ</option>
-              </select>
-              <span class="field-label" style="margin-top:8px;">รูปแบบไฟล์ที่ต้องการ <span class="req">*</span></span>
-              <div class="choice-grid cols-3" style="margin-top:2px;">
-                <label class="choice-card">
-                  <input type="radio" name="file_format" value="Microsoft Excel (.xlsx)" checked>
-                  <div><div class="choice-title">Excel (.xlsx)</div><div class="choice-desc">แนะนำ</div></div>
-                </label>
-                <label class="choice-card">
-                  <input type="radio" name="file_format" value="CSV (.csv)">
-                  <div><div class="choice-title">CSV (.csv)</div><div class="choice-desc">ข้อมูลดิบ</div></div>
-                </label>
-                <label class="choice-card">
-                  <input type="radio" name="file_format" value="PDF (.pdf)">
-                  <div><div class="choice-title">PDF (.pdf)</div><div class="choice-desc">พร้อมพิมพ์</div></div>
-                </label>
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="f-ref-link">ตัวอย่างตาราง / อ้างอิงรายงานเดิม <span class="opt-tag">(ไม่บังคับ)</span></label>
-              <input type="text" id="f-ref-link" placeholder="เช่น รหัสคำขอเดิม REQ-70-0005, รายงาน HA ปีที่แล้ว หรือลิงก์ Google Drive">
-              <div class="hint">หากมีแบบฟอร์มตารางเดิมหรือเคยขอมาก่อน จะช่วยให้ทำโครงตารางตรงเป๊ะ</div>
-            </div>
-            <div class="field">
-              <label for="f-compare">แหล่งข้อมูลที่จะนำไปเทียบยอด <span class="opt-tag">(ไม่บังคับ)</span></label>
-              <select id="f-compare">
-                <option value="ไม่ได้เทียบกับระบบอื่น">ไม่ได้เทียบกับระบบอื่น</option>
-                <option value="เทียบกับ HDC / 43 แฟ้ม">เทียบกับ HDC / 43 แฟ้ม</option>
-                <option value="เทียบกับรายงานมาตรฐาน HOSxP เดิม">เทียบกับรายงานมาตรฐาน HOSxP เดิม</option>
-                <option value="เทียบกับทะเบียนคลินิก / ข้อมูล รพ.สต.">เทียบกับทะเบียนคลินิก / ข้อมูล รพ.สต.</option>
-                <option value="เทียบกับข้อมูลเรียกเก็บ / สปสช.">เทียบกับข้อมูลเรียกเก็บ / สปสช.</option>
-              </select>
-              <div class="hint">ช่วยให้ฝ่ายสารสนเทศเลือกเกณฑ์และทำตารางกระทบยอดให้ตรงจุด</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- SECTION 3 -->
-        <div class="card">
-          <div class="section-head">
-            <div class="section-num">3</div>
-            <div>
-              <h2>ประเภทงานและเงื่อนไขข้อมูล (HOSxP)</h2>
-              <p>เลือกประเภทงานด้านบนก่อน ระบบจะแสดงช่องเงื่อนไขที่เกี่ยวข้องให้อัตโนมัติ ลดการถามกลับได้ชัดเจน</p>
-            </div>
+            <svg class="hero-art" viewBox="0 0 330 230" aria-hidden="true" focusable="false"><use href="#art-mascot" x="66" y="4" width="226" height="217"/><g color="#ffd234"><use href="#art-spark" x="22" y="40" width="38" height="38"/></g><g color="#ff7557"><use href="#art-spark" x="298" y="26" width="26" height="26"/></g></svg>
           </div>
 
-          <div class="grid">
-            <!-- 3.1 Report Category -->
-            <div class="field full">
-              <span class="field-label">ประเภทงานรายงาน (เลือก 1 ข้อที่ตรงที่สุด) <span class="req">*</span></span>
-              <div class="choice-grid cols-5">
-                <label class="choice-card cat-card">
-                  <div class="cat-head"><span class="cat-icon">🩺</span><input type="radio" name="report_category" value="disease_stats" checked></div>
-                  <div><div class="choice-title">สถิติตามโรค</div><div class="choice-desc">นับคน/ครั้งตาม ICD-10, NCD</div></div>
-                </label>
-                <label class="choice-card cat-card">
-                  <div class="cat-head"><span class="cat-icon">🏆</span><input type="radio" name="report_category" value="ranking"></div>
-                  <div><div class="choice-title">จัดอันดับ Top N</div><div class="choice-desc">5 หรือ 10 อันดับโรคหลัก</div></div>
-                </label>
-                <label class="choice-card cat-card">
-                  <div class="cat-head"><span class="cat-icon">🚑</span><input type="radio" name="report_category" value="refer_out"></div>
-                  <div><div class="choice-title">ส่งต่อ Refer-Out</div><div class="choice-desc">รพ.ปลายทาง, รถ Refer, โรค</div></div>
-                </label>
-                <label class="choice-card cat-card">
-                  <div class="cat-head"><span class="cat-icon">⏱️</span><input type="radio" name="report_category" value="kpi_time"></div>
-                  <div><div class="choice-title">ตัวชี้วัด / เวลา</div><div class="choice-desc">เวลารอคอย, Readmit, Revisit, LOS</div></div>
-                </label>
-                <label class="choice-card cat-card">
-                  <div class="cat-head"><span class="cat-icon">🧪</span><input type="radio" name="report_category" value="clinical_other"></div>
-                  <div><div class="choice-title">แล็บ / ยา / อื่นๆ</div><div class="choice-desc">ผลแล็บ, หัตถการ, คัดกรอง, เวชระเบียน</div></div>
-                </label>
+          <nav class="stepper" aria-label="ขั้นตอนการยื่นคำขอ">
+            <div class="stepper-mobile" aria-hidden="true">
+              <span id="step-mobile-label">ขั้นที่ 1 จาก 5</span>
+              <strong id="step-mobile-title">ผู้ขอข้อมูล</strong>
+              <span class="step-progress"><span id="step-progress-bar"></span></span>
+            </div>
+            <ol id="step-list">
+              <li><button type="button" data-step="1"><span class="step-dot"></span><span class="step-text">ผู้ขอข้อมูล</span></button></li>
+              <li><button type="button" data-step="2"><span class="step-dot"></span><span class="step-text">เรื่องที่ขอ</span></button></li>
+              <li><button type="button" data-step="3"><span class="step-dot"></span><span class="step-text">ขอบเขตข้อมูล</span></button></li>
+              <li><button type="button" data-step="4"><span class="step-dot"></span><span class="step-text">รูปแบบผลลัพธ์</span></button></li>
+              <li><button type="button" data-step="5"><span class="step-dot"></span><span class="step-text">ตรวจสอบและส่ง</span></button></li>
+            </ol>
+          </nav>
+
+          <form id="request-form" class="form-panel" novalidate>
+            <input type="text" name="website" id="f-website" class="honeypot" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+            <!-- ============ STEP 1 ============ -->
+            <section class="step active" data-step="1" aria-labelledby="step1-h">
+              <header class="step-head">
+                <span class="step-icon t-blue" aria-hidden="true"><svg class="icon"><use href="#i-user"/></svg></span>
+                <div>
+                  <h2 id="step1-h" tabindex="-1">ผู้ขอข้อมูล</h2>
+                  <p>ใช้สำหรับติดต่อกลับและส่งไฟล์เท่านั้น ผู้อื่นไม่เห็นเบอร์โทรและช่องทางติดต่อของคุณ</p>
+                </div>
+              </header>
+
+              <div id="logged-in-banner" class="identity">
+                <span class="identity-icon" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span>
+                <div>
+                  <div class="identity-title" id="logged-in-title">เข้าสู่ระบบแล้ว</div>
+                  <div class="identity-sub" id="logged-in-sub"></div>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-fill-my-profile">กลับมาใช้ข้อมูลของฉัน</button>
               </div>
 
-              <!-- Dynamic Sub-panel: Ranking -->
-              <div id="cat-panel-ranking" class="sub-panel hidden">
-                <div class="grid">
-                  <div class="field">
-                    <label for="f-rank-topn">จำนวนอันดับที่ต้องการ</label>
-                    <select id="f-rank-topn">
-                      <option value="5 อันดับแรก (Top 5)">5 อันดับแรก (Top 5)</option>
-                      <option value="10 อันดับแรก (Top 10)">10 อันดับแรก (Top 10)</option>
-                      <option value="20 อันดับแรก (Top 20)">20 อันดับแรก (Top 20)</option>
-                      <option value="ทุกโรคเรียงตามลำดับ">ทุกโรคเรียงตามลำดับ</option>
-                    </select>
+              <div class="grid">
+                <div class="field">
+                  <label for="f-name">ชื่อ-สกุล <span class="req">*</span></label>
+                  <input type="text" id="f-name" required placeholder="พิมพ์ชื่อเพื่อค้นหา">
+                  <div class="hint" id="name-hint">ยื่นแทนเพื่อนร่วมงานได้ โดยค้นหาชื่อในช่องนี้</div>
+                </div>
+                <div class="field">
+                  <label for="f-position">ตำแหน่ง <span class="req">*</span></label>
+                  <input type="text" id="f-position" required placeholder="พิมพ์หรือเลือกจากรายการ">
+                </div>
+                <div class="field">
+                  <label for="f-dept">หน่วยงาน / กลุ่มงาน <span class="req">*</span></label>
+                  <input type="text" id="f-dept" required placeholder="พิมพ์หรือเลือกจากรายการ">
+                </div>
+                <div class="field">
+                  <label for="f-phone">เบอร์โทรศัพท์ <span class="req">*</span></label>
+                  <input type="tel" id="f-phone" required placeholder="มือถือหรือเบอร์ภายใน">
+                  <div class="hint" id="phone-hint"></div>
+                </div>
+              </div>
+
+              <div class="group">
+                <div class="field" id="grp-delivery" role="radiogroup" aria-labelledby="lbl-delivery">
+                  <span class="label" id="lbl-delivery">รับไฟล์รายงานทางไหน <span class="req">*</span></span>
+                  <div class="choices cols-4">
+                    <label class="choice"><input type="radio" name="delivery_channel" value="ส่งทาง LINE" checked><span class="choice-body"><span class="choice-icon t-mint" aria-hidden="true"><svg class="icon"><use href="#i-chat"/></svg></span><span class="choice-text"><span class="choice-title">LINE</span><span class="choice-desc">ส่วนตัวหรือกลุ่มงาน</span></span></span></label>
+                    <label class="choice"><input type="radio" name="delivery_channel" value="ส่งทางอีเมล"><span class="choice-body"><span class="choice-icon t-blue" aria-hidden="true"><svg class="icon"><use href="#i-mail"/></svg></span><span class="choice-text"><span class="choice-title">อีเมล</span><span class="choice-desc">แนบไฟล์ส่งให้</span></span></span></label>
+                    <label class="choice"><input type="radio" name="delivery_channel" value="โฟลเดอร์แชร์ รพ."><span class="choice-body"><span class="choice-icon t-yellow" aria-hidden="true"><svg class="icon"><use href="#i-folder"/></svg></span><span class="choice-text"><span class="choice-title">โฟลเดอร์แชร์</span><span class="choice-desc">เครือข่ายภายใน รพ.</span></span></span></label>
+                    <label class="choice"><input type="radio" name="delivery_channel" value="รับไฟล์ด้วยตนเอง"><span class="choice-body"><span class="choice-icon t-coral" aria-hidden="true"><svg class="icon"><use href="#i-inbox"/></svg></span><span class="choice-text"><span class="choice-title">รับด้วยตนเอง</span><span class="choice-desc">ที่ฝ่ายสารสนเทศ</span></span></span></label>
                   </div>
-                  <div class="field">
-                    <label for="f-rank-zcode">การจัดการรหัสกลุ่ม Z (ตรวจสุขภาพ / นัดรับยา / ทำแผล)</label>
-                    <select id="f-rank-zcode">
-                      <option value="ตัดรหัสกลุ่ม Z ออก (แนะนำสำหรับอันดับโรค)">ตัดรหัสกลุ่ม Z ออก (แนะนำสำหรับอันดับโรค)</option>
-                      <option value="รวมรหัสกลุ่ม Z ด้วย (ทุกการวินิจฉัย)">รวมรหัสกลุ่ม Z ด้วย (ทุกการวินิจฉัย)</option>
-                      <option value="แสดงเทียบทั้งแบบตัดและไม่ตัดกลุ่ม Z">แสดงเทียบทั้งแบบตัดและไม่ตัดกลุ่ม Z</option>
-                    </select>
+                </div>
+                <div class="field" id="delivery-contact-wrap">
+                  <label for="f-delivery-contact" id="delivery-contact-label">ชื่อ LINE หรือกลุ่ม LINE <span class="req" id="delivery-contact-req">*</span></label>
+                  <input type="text" id="f-delivery-contact">
+                  <div class="hint" id="delivery-contact-hint"></div>
+                </div>
+              </div>
+            </section>
+
+            <!-- ============ STEP 2 ============ -->
+            <section class="step" data-step="2" aria-labelledby="step2-h">
+              <header class="step-head">
+                <span class="step-icon t-coral" aria-hidden="true"><svg class="icon"><use href="#i-pen"/></svg></span>
+                <div>
+                  <h2 id="step2-h" tabindex="-1">เรื่องที่ขอ</h2>
+                  <p>บอกว่าต้องการรายงานอะไร นำไปใช้ทำอะไร และต้องการเมื่อไร</p>
+                </div>
+              </header>
+
+              <div class="field">
+                <label for="f-title">ชื่อรายงาน <span class="req">*</span></label>
+                <input type="text" id="f-title" required placeholder="เช่น จำนวนผู้ป่วยเบาหวาน อ.นาคู ปีงบ 2569">
+              </div>
+
+              <div class="field" id="grp-category" role="radiogroup" aria-labelledby="lbl-category">
+                <span class="label" id="lbl-category">ประเภทรายงาน <span class="req">*</span></span>
+                <span class="hint">เลือกข้อที่ใกล้เคียงที่สุด</span>
+                <div class="choices cols-3 five">
+                  <label class="choice"><input type="radio" name="report_category" value="disease_stats" checked><span class="choice-body"><span class="choice-icon t-coral" aria-hidden="true"><svg class="icon"><use href="#i-pulse"/></svg></span><span class="choice-text"><span class="choice-title">สถิติตามโรค</span><span class="choice-desc">จำนวนคนหรือครั้งตามรหัสโรค</span></span></span></label>
+                  <label class="choice"><input type="radio" name="report_category" value="ranking"><span class="choice-body"><span class="choice-icon t-yellow" aria-hidden="true"><svg class="icon"><use href="#i-trophy"/></svg></span><span class="choice-text"><span class="choice-title">จัดอันดับโรค</span><span class="choice-desc">5, 10 หรือ 20 อันดับแรก</span></span></span></label>
+                  <label class="choice"><input type="radio" name="report_category" value="refer_out"><span class="choice-body"><span class="choice-icon t-blue" aria-hidden="true"><svg class="icon"><use href="#i-ambulance"/></svg></span><span class="choice-text"><span class="choice-title">การส่งต่อผู้ป่วย</span><span class="choice-desc">รพ.ปลายทาง โรค รถส่งต่อ</span></span></span></label>
+                  <label class="choice"><input type="radio" name="report_category" value="kpi_time"><span class="choice-body"><span class="choice-icon t-mint" aria-hidden="true"><svg class="icon"><use href="#i-clock"/></svg></span><span class="choice-text"><span class="choice-title">ตัวชี้วัดและเวลา</span><span class="choice-desc">เวลารอคอย นอนซ้ำ วันนอนเฉลี่ย</span></span></span></label>
+                  <label class="choice"><input type="radio" name="report_category" value="clinical_other"><span class="choice-body"><span class="choice-icon t-lilac" aria-hidden="true"><svg class="icon"><use href="#i-flask"/></svg></span><span class="choice-text"><span class="choice-title">แล็บ ยา และอื่นๆ</span><span class="choice-desc">ผลแล็บ หัตถการ คัดกรอง เวชระเบียน</span></span></span></label>
+                </div>
+
+                <div id="cat-panel-ranking" class="sub-panel hidden">
+                  <div class="grid">
+                    <div class="field">
+                      <label for="f-rank-topn">จำนวนอันดับ</label>
+                      <select id="f-rank-topn">
+                        <option value="5 อันดับแรก (Top 5)">5 อันดับแรก</option>
+                        <option value="10 อันดับแรก (Top 10)">10 อันดับแรก</option>
+                        <option value="20 อันดับแรก (Top 20)">20 อันดับแรก</option>
+                        <option value="ทุกโรคเรียงตามลำดับ">ทุกโรคเรียงตามลำดับ</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="f-rank-zcode">รหัสกลุ่ม Z (ตรวจสุขภาพ นัดรับยา ทำแผล)</label>
+                      <select id="f-rank-zcode">
+                        <option value="ตัดรหัสกลุ่ม Z ออก (แนะนำสำหรับอันดับโรค)">ไม่นับรวม (แนะนำ)</option>
+                        <option value="รวมรหัสกลุ่ม Z ด้วย (ทุกการวินิจฉัย)">นับรวมด้วย</option>
+                        <option value="แสดงเทียบทั้งแบบตัดและไม่ตัดกลุ่ม Z">แสดงเทียบทั้งสองแบบ</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="cat-panel-refer" class="sub-panel hidden">
+                  <div class="grid">
+                    <div class="field">
+                      <label for="f-refer-hosp">โรงพยาบาลปลายทาง</label>
+                      <input type="text" id="f-refer-hosp" value="ทุกโรงพยาบาลปลายทาง" placeholder="พิมพ์ชื่อ รพ. หรือจังหวัด">
+                    </div>
+                    <div class="field">
+                      <label for="f-refer-car">รถส่งต่อ</label>
+                      <select id="f-refer-car">
+                        <option value="ทุกเคสส่งต่อ (รวมไปเองและรถ รพ.)">ทุกเคส (ไปเองและรถ รพ.)</option>
+                        <option value="เฉพาะเคสที่ใช้รถส่งต่อของ รพ. (Ambulance)">เฉพาะเคสที่ใช้รถของ รพ.</option>
+                      </select>
+                    </div>
+                    <div class="field full">
+                      <label for="f-refer-dx">ใช้รหัสโรคจากที่ใด</label>
+                      <select id="f-refer-dx">
+                        <option value="ใช้รหัสโรคหลักของการรับบริการจริง (OPD/IPD PDX) - แนะนำ">โรคหลักของการรับบริการจริง (แนะนำ)</option>
+                        <option value="ใช้รหัสโรคที่ระบุในใบส่งต่อ (referout)">โรคที่ระบุในใบส่งต่อ</option>
+                        <option value="ไม่แยกตามโรค (นับจำนวนใบส่งต่อ)">ไม่แยกตามโรค นับเฉพาะจำนวนใบส่งต่อ</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="cat-panel-kpi" class="sub-panel hidden">
+                  <div class="grid">
+                    <div class="field">
+                      <label for="f-kpi-type">ตัวชี้วัดที่ต้องการ</label>
+                      <select id="f-kpi-type">
+                        <option value="ระยะเวลารอคอยผู้ป่วยนอก / ER (Service Time)">ระยะเวลารอคอยผู้ป่วยนอก / ER</option>
+                        <option value="อัตราการกลับมานอน รพ.ซ้ำภายใน 28 วัน (Readmit 28 วัน)">กลับมานอน รพ.ซ้ำภายใน 28 วัน (Readmit)</option>
+                        <option value="อัตราการกลับมาห้องฉุกเฉินซ้ำภายใน 48 ชม. (ER Revisit 48 ชม.)">กลับมาห้องฉุกเฉินซ้ำภายใน 48 ชม. (Revisit)</option>
+                        <option value="วันนอนเฉลี่ยผู้ป่วยใน (LOS) / อัตราครองเตียง">วันนอนเฉลี่ย (LOS) / อัตราครองเตียง</option>
+                        <option value="จำนวน/อัตราผู้ป่วยเสียชีวิต (OPD/ER/IPD)">จำนวนหรืออัตราผู้ป่วยเสียชีวิต</option>
+                        <option value="ตัวชี้วัดคุณภาพอื่นๆ (ระบุรายละเอียด)">ตัวชี้วัดอื่น (ระบุรายละเอียด)</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="f-kpi-detail">เกณฑ์เพิ่มเติม <span class="opt">ไม่บังคับ</span></label>
+                      <input type="text" id="f-kpi-detail" placeholder="เช่น ตัดเคสนัดล่วงหน้า เป้าหมายไม่เกิน 120 นาที">
+                    </div>
+                  </div>
+                </div>
+
+                <div id="cat-panel-clinical" class="sub-panel hidden">
+                  <div class="grid">
+                    <div class="field">
+                      <label for="f-clin-focus">หัวข้อข้อมูล</label>
+                      <select id="f-clin-focus">
+                        <option value="ผลตรวจทางห้องปฏิบัติการ (Lab เช่น HbA1c, FBS, DTX, Cr)">ผลแล็บ (เช่น HbA1c, FBS, DTX, Cr)</option>
+                        <option value="รายการยา / การสั่งใช้ยา">รายการยาและการสั่งใช้ยา</option>
+                        <option value="หัตถการ / รังสีวิทยา (X-ray / Ultrasound / ทำแผล)">หัตถการและรังสีวิทยา</option>
+                        <option value="การคัดกรองประชากร (คัดกรองแล้ว / ยังไม่คัดกรอง)">การคัดกรองประชากร</option>
+                        <option value="ค่าใช้จ่าย / รายการค่ารักษา / สิทธิการเบิกจ่าย">ค่ารักษาและการเบิกจ่าย</option>
+                        <option value="เวชระเบียน / ทะเบียนผู้ป่วย / ระบบ HOSxP">เวชระเบียนและทะเบียนผู้ป่วย</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="f-clin-detail">ชื่อรายการหรือเกณฑ์ที่ต้องการ <span class="req">*</span></label>
+                      <input type="text" id="f-clin-detail" placeholder="พิมพ์ชื่อแล็บหรือยาเพื่อค้นหา">
+                      <div class="hint" id="clin-detail-hint">เลือกได้หลายรายการ หรือพิมพ์เกณฑ์เอง เช่น FBS &gt; 300</div>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <!-- Dynamic Sub-panel: Refer-Out -->
-              <div id="cat-panel-refer" class="sub-panel hidden">
+              <div class="field">
+                <label for="f-purpose">นำข้อมูลไปใช้ทำอะไร <span class="req">*</span></label>
+                <textarea id="f-purpose" rows="3" required placeholder="อธิบายสั้นๆ หรือกดเลือกด้านล่าง"></textarea>
+                <div class="chips" id="purpose-chips" aria-label="ตัวอย่างวัตถุประสงค์">
+                  <button type="button" class="chip" data-add="ใช้ตอบตัวชี้วัดและแบบประเมินคุณภาพ (HA)">ประเมินคุณภาพ HA</button>
+                  <button type="button" class="chip" data-add="ใช้จัดทำรายงานส่ง สสจ. / เขตสุขภาพ">รายงาน สสจ. / เขต</button>
+                  <button type="button" class="chip" data-add="ใช้วางแผนการดูแลและติดตามผู้ป่วยในพื้นที่">วางแผนดูแลผู้ป่วย</button>
+                  <button type="button" class="chip" data-add="ใช้ประกอบการทำวิจัย / งาน R2R / นำเสนอวิชาการ">วิจัย / R2R</button>
+                  <button type="button" class="chip" data-add="ใช้บริหารจัดการและวางแผนงบประมาณหน่วยงาน">บริหารและงบประมาณ</button>
+                </div>
+              </div>
+
+              <div class="field" role="radiogroup" aria-labelledby="lbl-scope">
+                <span class="label" id="lbl-scope">จะส่งต่อหรือเผยแพร่ข้อมูลที่ไหน <span class="req">*</span></span>
+                <div class="choices cols-3">
+                  <label class="choice"><input type="radio" name="usage_scope" value="ใช้ภายในโรงพยาบาลนาคู" checked><span class="choice-body"><span class="choice-icon t-blue" aria-hidden="true"><svg class="icon"><use href="#i-hospital"/></svg></span><span class="choice-text"><span class="choice-title">ใช้ภายใน รพ.นาคู</span><span class="choice-desc">บริหารงาน ดูแลผู้ป่วย HA</span></span></span></label>
+                  <label class="choice"><input type="radio" name="usage_scope" value="ส่ง สสจ. / เขตสุขภาพ / หน่วยงานรัฐ"><span class="choice-body"><span class="choice-icon t-yellow" aria-hidden="true"><svg class="icon"><use href="#i-bank"/></svg></span><span class="choice-text"><span class="choice-title">สสจ. / เขตสุขภาพ</span><span class="choice-desc">รายงานตามสายงานราชการ</span></span></span></label>
+                  <label class="choice"><input type="radio" name="usage_scope" value="เผยแพร่ภายนอก / วิจัย / วิชาการ"><span class="choice-body"><span class="choice-icon t-mint" aria-hidden="true"><svg class="icon"><use href="#i-globe"/></svg></span><span class="choice-text"><span class="choice-title">ภายนอก / วิชาการ</span><span class="choice-desc">วิจัย นำเสนอ หรือหน่วยงานอื่น</span></span></span></label>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="f-deadline">ต้องการรับรายงานภายในวันที่ <span class="req">*</span></label>
+                <div class="inline-controls">
+                  <input type="date" id="f-deadline" class="w-date" required>
+                  <div class="chips" id="deadline-chips">
+                    <button type="button" class="chip" data-days="1">พรุ่งนี้</button>
+                    <button type="button" class="chip" data-days="3">3 วัน</button>
+                    <button type="button" class="chip" data-days="7">7 วัน</button>
+                    <button type="button" class="chip" data-days="14">14 วัน</button>
+                  </div>
+                </div>
+                <div class="hint" id="deadline-thai"></div>
+              </div>
+              <div class="field hidden" id="urgency-wrap">
+                <label for="f-urgency-reason">เหตุผลที่ต้องการด่วนภายใน 2 วัน <span class="req">*</span></label>
+                <input type="text" id="f-urgency-reason" placeholder="เช่น ใช้ประชุมพรุ่งนี้เช้า">
+              </div>
+
+              <details class="more" id="more-step2">
+                <summary><span>รายละเอียดเพิ่มเติม</span><span class="more-state" data-more-state="more-step2"></span></summary>
                 <div class="grid">
                   <div class="field">
-                    <label for="f-refer-hosp">โรงพยาบาลปลายทาง</label>
-                    <input type="text" id="f-refer-hosp" value="ทุกโรงพยาบาลปลายทาง" placeholder="พิมพ์ชื่อ รพ. / จังหวัด / รหัส 5 หลัก หรือกด ▾">
-                    <div class="hint">เรียงจาก รพ.ปลายทางที่ รพ.นาคู ส่งต่อบ่อยที่สุดใน 3 ปีล่าสุด</div>
+                    <label for="f-frequency">ความถี่ที่ต้องการ</label>
+                    <select id="f-frequency">
+                      <option value="ขอครั้งเดียว (One-time)">ครั้งเดียว</option>
+                      <option value="ขอประจำทุกเดือน">ประจำทุกเดือน</option>
+                      <option value="ขอประจำทุกไตรมาส">ประจำทุกไตรมาส</option>
+                      <option value="ขอประจำทุกปีงบประมาณ">ประจำทุกปีงบประมาณ</option>
+                    </select>
                   </div>
                   <div class="field">
-                    <label for="f-refer-dx">เกณฑ์รหัสโรคที่ใช้จัดกลุ่มเคสส่งต่อ</label>
-                    <select id="f-refer-dx">
-                      <option value="ใช้รหัสโรคหลักของการรับบริการจริง (OPD/IPD PDX) - แนะนำ">ใช้รหัสโรคหลักของการรับบริการจริง (OPD/IPD PDX) - แนะนำ</option>
-                      <option value="ใช้รหัสโรคที่ระบุในใบส่งต่อ (referout)">ใช้รหัสโรคที่ระบุในใบส่งต่อ (referout)</option>
-                      <option value="ไม่แยกตามโรค (นับจำนวนใบส่งต่อ)">ไม่แยกตามโรค (นับจำนวนใบส่งต่อ)</option>
+                    <label for="f-compare">จะนำไปเทียบยอดกับแหล่งใด</label>
+                    <select id="f-compare">
+                      <option value="ไม่ได้เทียบกับระบบอื่น">ไม่ได้เทียบกับระบบอื่น</option>
+                      <option value="เทียบกับ HDC / 43 แฟ้ม">HDC / 43 แฟ้ม</option>
+                      <option value="เทียบกับรายงานมาตรฐาน HOSxP เดิม">รายงานมาตรฐาน HOSxP เดิม</option>
+                      <option value="เทียบกับทะเบียนคลินิก / ข้อมูล รพ.สต.">ทะเบียนคลินิก / ข้อมูล รพ.สต.</option>
+                      <option value="เทียบกับข้อมูลเรียกเก็บ / สปสช.">ข้อมูลเรียกเก็บ / สปสช.</option>
                     </select>
                   </div>
                   <div class="field full">
-                    <label for="f-refer-car">การกรองรถส่งต่อ (Ambulance)</label>
-                    <select id="f-refer-car">
-                      <option value="ทุกเคสส่งต่อ (รวมไปเองและรถ รพ.)">ทุกเคสส่งต่อ (รวมไปเองและรถ รพ.)</option>
-                      <option value="เฉพาะเคสที่ใช้รถส่งต่อของ รพ. (Ambulance)">เฉพาะเคสที่ใช้รถส่งต่อของ รพ. (Ambulance)</option>
-                    </select>
+                    <label for="f-ref-link">ตัวอย่างตารางหรือรายงานเดิม</label>
+                    <input type="text" id="f-ref-link" placeholder="รหัสคำขอเดิม ชื่อรายงาน หรือลิงก์ Google Drive">
+                  </div>
+                </div>
+              </details>
+            </section>
+
+            <!-- ============ STEP 3 ============ -->
+            <section class="step" data-step="3" aria-labelledby="step3-h">
+              <header class="step-head">
+                <span class="step-icon t-mint" aria-hidden="true"><svg class="icon"><use href="#i-filter"/></svg></span>
+                <div>
+                  <h2 id="step3-h" tabindex="-1">ขอบเขตข้อมูล</h2>
+                  <p>กำหนดช่วงเวลา จุดบริการ พื้นที่ และโรคที่ต้องการ</p>
+                </div>
+              </header>
+
+              <div class="field">
+                <span class="label" id="lbl-daterange">ช่วงเวลาของข้อมูล <span class="req">*</span></span>
+                <div class="chips" id="date-preset-chips" role="group" aria-labelledby="lbl-daterange"></div>
+              </div>
+              <div class="grid">
+                <div class="field">
+                  <label for="f-date-start">ตั้งแต่วันที่</label>
+                  <input type="date" id="f-date-start" required>
+                </div>
+                <div class="field">
+                  <label for="f-date-end">ถึงวันที่</label>
+                  <input type="date" id="f-date-end" required>
+                </div>
+              </div>
+              <div class="hint range-hint" id="date-range-thai"></div>
+
+              <div class="group">
+                <div class="field" id="grp-service" role="group" aria-labelledby="lbl-service">
+                  <div class="label-row">
+                    <span class="label" id="lbl-service">จุดบริการ <span class="req">*</span></span>
+                    <div class="chips" id="sp-quick-chips">
+                      <button type="button" class="chip" data-sp="opd_er">OPD + ER</button>
+                      <button type="button" class="chip" data-sp="all_core">OPD + ER + IPD</button>
+                    </div>
+                  </div>
+                  <div class="choices cols-4">
+                    <label class="choice"><input type="checkbox" name="service_points" value="ผู้ป่วยนอก (OPD ปกติ)"><span class="choice-body"><span class="choice-icon t-blue" aria-hidden="true"><svg class="icon"><use href="#i-user"/></svg></span><span class="choice-text"><span class="choice-title">ผู้ป่วยนอก</span><span class="choice-desc">OPD ปกติ</span></span></span></label>
+                    <label class="choice"><input type="checkbox" name="service_points" value="ห้องฉุกเฉิน (ER)"><span class="choice-body"><span class="choice-icon t-coral" aria-hidden="true"><svg class="icon"><use href="#i-siren"/></svg></span><span class="choice-text"><span class="choice-title">ห้องฉุกเฉิน</span><span class="choice-desc">ER</span></span></span></label>
+                    <label class="choice"><input type="checkbox" name="service_points" value="ผู้ป่วยใน (IPD)" id="sp-ipd-chk"><span class="choice-body"><span class="choice-icon t-lilac" aria-hidden="true"><svg class="icon"><use href="#i-bed"/></svg></span><span class="choice-text"><span class="choice-title">ผู้ป่วยใน</span><span class="choice-desc">IPD</span></span></span></label>
+                    <label class="choice"><input type="checkbox" name="service_points" value="คลินิกเฉพาะ/หอผู้ป่วย" id="sp-clinic-chk"><span class="choice-body"><span class="choice-icon t-mint" aria-hidden="true"><svg class="icon"><use href="#i-pin"/></svg></span><span class="choice-text"><span class="choice-title">ระบุคลินิก / วอร์ด</span><span class="choice-desc">เช่น เบาหวาน COPD</span></span></span></label>
+                  </div>
+                </div>
+                <div id="clinic-detail-wrap" class="field hidden">
+                  <label for="f-clinic-detail">คลินิกหรือหอผู้ป่วยที่ต้องการ <span class="req">*</span></label>
+                  <input type="text" id="f-clinic-detail" placeholder="พิมพ์ชื่อเพื่อค้นหา เลือกได้หลายแห่ง">
+                </div>
+                <div id="ipd-basis-panel" class="field hidden" role="radiogroup" aria-labelledby="lbl-ipd">
+                  <span class="label" id="lbl-ipd">ผู้ป่วยในให้นับตามวันที่ใด</span>
+                  <div class="choices cols-2">
+                    <label class="choice"><input type="radio" name="ipd_date_basis" value="ยึดวันที่จำหน่าย (Discharge / dchdate)" checked><span class="choice-body"><span class="choice-icon t-mint" aria-hidden="true"><svg class="icon"><use href="#i-cal-out"/></svg></span><span class="choice-text"><span class="choice-title">วันที่จำหน่าย</span><span class="choice-desc">แบบเดียวกับรายงานสถิติ IPD และ สปสช.</span></span></span></label>
+                    <label class="choice"><input type="radio" name="ipd_date_basis" value="ยึดวันที่รับไว้รักษา (Admit / regdate)"><span class="choice-body"><span class="choice-icon t-blue" aria-hidden="true"><svg class="icon"><use href="#i-cal-in"/></svg></span><span class="choice-text"><span class="choice-title">วันที่รับไว้รักษา</span><span class="choice-desc">นับจากวันที่เริ่มนอน รพ.</span></span></span></label>
                   </div>
                 </div>
               </div>
 
-              <!-- Dynamic Sub-panel: KPI / Time -->
-              <div id="cat-panel-kpi" class="sub-panel hidden">
+              <div class="group">
+                <div class="field" role="radiogroup" aria-labelledby="lbl-area">
+                  <span class="label" id="lbl-area">พื้นที่ <span class="req">*</span></span>
+                  <div class="choices cols-2">
+                    <label class="choice"><input type="radio" name="area_scope" value="ผู้ป่วยทั้งหมดของ รพ.นาคู (ไม่จำกัดพื้นที่ รวมนอกอำเภอ)" checked><span class="choice-body"><span class="choice-icon t-blue" aria-hidden="true"><svg class="icon"><use href="#i-users"/></svg></span><span class="choice-text"><span class="choice-title">ผู้ป่วยทุกคนที่มา รพ.นาคู</span><span class="choice-desc">รวมผู้ที่อยู่นอกอำเภอ</span></span></span></label>
+                    <label class="choice"><input type="radio" name="area_scope" value="ทั้งอำเภอนาคู (ครบทั้ง 5 ตำบล ที่มารับบริการ รพ.นาคู)"><span class="choice-body"><span class="choice-icon t-mint" aria-hidden="true"><svg class="icon"><use href="#i-map"/></svg></span><span class="choice-text"><span class="choice-title">คนอำเภอนาคู</span><span class="choice-desc">ครบทั้ง 5 ตำบล รวมเขต รพ.สต.</span></span></span></label>
+                    <label class="choice"><input type="radio" name="area_scope" value="เฉพาะเขตรับผิดชอบปฐมภูมิ รพ.นาคู (7 หมู่บ้าน ต.นาคู, Type 1 และ Type 3)"><span class="choice-body"><span class="choice-icon t-yellow" aria-hidden="true"><svg class="icon"><use href="#i-house"/></svg></span><span class="choice-text"><span class="choice-title">เขตรับผิดชอบ รพ.นาคู</span><span class="choice-desc">7 หมู่บ้าน ต.นาคู ประชากร Type 1 และ 3</span></span></span></label>
+                    <label class="choice"><input type="radio" name="area_scope" value="ระบุตำบล/หมู่บ้านเฉพาะ" id="area-custom-radio"><span class="choice-body"><span class="choice-icon t-coral" aria-hidden="true"><svg class="icon"><use href="#i-pin"/></svg></span><span class="choice-text"><span class="choice-title">ระบุตำบลหรือหมู่บ้าน</span><span class="choice-desc">เลือกได้หลายพื้นที่</span></span></span></label>
+                  </div>
+                </div>
+                <div id="area-detail-wrap" class="field hidden">
+                  <label for="f-area-detail">ตำบลหรือหมู่บ้านที่ต้องการ <span class="req">*</span></label>
+                  <input type="text" id="f-area-detail" placeholder="พิมพ์ชื่อเพื่อค้นหา เลือกได้หลายพื้นที่">
+                </div>
+              </div>
+
+              <div class="group">
+                <div class="field" role="radiogroup" aria-labelledby="lbl-icd">
+                  <span class="label" id="lbl-icd">โรคที่ต้องการ (ICD-10) <span class="req">*</span></span>
+                  <div class="choices cols-3">
+                    <label class="choice"><input type="radio" name="icd_mode" value="เฉพาะรหัสโรคหลัก (PDX)" checked><span class="choice-body"><span class="choice-icon t-coral" aria-hidden="true"><svg class="icon"><use href="#i-target"/></svg></span><span class="choice-text"><span class="choice-title">นับเฉพาะโรคหลัก</span><span class="choice-desc">วินิจฉัยหลักของครั้งนั้น (PDX)</span></span></span></label>
+                    <label class="choice"><input type="radio" name="icd_mode" value="ทุกตำแหน่งรหัสโรค (โรคหลักและโรคร่วม)"><span class="choice-body"><span class="choice-icon t-lilac" aria-hidden="true"><svg class="icon"><use href="#i-layers"/></svg></span><span class="choice-text"><span class="choice-title">นับทั้งโรคหลักและโรคร่วม</span><span class="choice-desc">ทุกตำแหน่งที่ลงรหัสไว้</span></span></span></label>
+                    <label class="choice"><input type="radio" name="icd_mode" value="ไม่จำกัดโรค (ALL)"><span class="choice-body"><span class="choice-icon t-blue" aria-hidden="true"><svg class="icon"><use href="#i-grid"/></svg></span><span class="choice-text"><span class="choice-title">ทุกโรค</span><span class="choice-desc">ไม่จำกัดรหัสโรค</span></span></span></label>
+                  </div>
+                </div>
+                <div class="field" id="icd-input-wrap">
+                  <label for="f-icd-codes">รหัสหรือชื่อโรค <span class="req">*</span></label>
+                  <input type="text" id="f-icd-codes" placeholder="พิมพ์ชื่อโรคหรือรหัส เช่น เบาหวาน, J449">
+                  <div class="chips" id="icd-quick-chips" aria-label="โรคที่ใช้บ่อย">
+                    <button type="button" class="chip" data-icd-add="E10-E14">เบาหวาน E10-E14</button>
+                    <button type="button" class="chip" data-icd-add="I10">ความดัน I10</button>
+                    <button type="button" class="chip" data-icd-add="J449">COPD J449</button>
+                    <button type="button" class="chip" data-icd-add="J459">หืด J459</button>
+                    <button type="button" class="chip" data-icd-add="N181-N189">ไตเรื้อรัง N18</button>
+                  </div>
+                  <div class="hint" id="icd-helper"></div>
+                </div>
+                <div class="field" id="icd-match-wrap">
+                  <label for="f-icd-match">วิธีจับคู่รหัส</label>
+                  <select id="f-icd-match">
+                    <option value="ตรงตัวตามรหัสที่ระบุ">ตรงตามรหัสที่ระบุ (J449 ได้เฉพาะ J449)</option>
+                    <option value="รวมรหัสย่อยทั้งหมดในกลุ่ม">รวมรหัสย่อยในกลุ่ม (J44 ได้ J440 ถึง J449)</option>
+                    <option value="ตามช่วงรหัสโรคที่ระบุ">ตามช่วงรหัส (E100 ถึง E149)</option>
+                  </select>
+                </div>
+              </div>
+
+              <details class="more" id="more-step3">
+                <summary><span>กรองเพิ่มเติม: เวลา เพศ อายุ สิทธิ</span><span class="more-state" data-more-state="more-step3"></span></summary>
                 <div class="grid">
                   <div class="field">
-                    <label for="f-kpi-type">ตัวชี้วัดที่ต้องการ</label>
-                    <select id="f-kpi-type">
-                      <option value="ระยะเวลารอคอยผู้ป่วยนอก / ER (Service Time)">ระยะเวลารอคอยผู้ป่วยนอก / ER (Service Time)</option>
-                      <option value="อัตราการกลับมานอน รพ.ซ้ำภายใน 28 วัน (Readmit 28 วัน)">อัตราการกลับมานอน รพ.ซ้ำภายใน 28 วัน (Readmit 28 วัน)</option>
-                      <option value="อัตราการกลับมาห้องฉุกเฉินซ้ำภายใน 48 ชม. (ER Revisit 48 ชม.)">อัตราการกลับมาห้องฉุกเฉินซ้ำภายใน 48 ชม. (ER Revisit 48 ชม.)</option>
-                      <option value="วันนอนเฉลี่ยผู้ป่วยใน (LOS) / อัตราครองเตียง">วันนอนเฉลี่ยผู้ป่วยใน (LOS) / อัตราครองเตียง</option>
-                      <option value="จำนวน/อัตราผู้ป่วยเสียชีวิต (OPD/ER/IPD)">จำนวน/อัตราผู้ป่วยเสียชีวิต (OPD/ER/IPD)</option>
-                      <option value="ตัวชี้วัดคุณภาพอื่นๆ (ระบุรายละเอียด)">ตัวชี้วัดคุณภาพอื่นๆ (ระบุรายละเอียด)</option>
+                    <label for="f-shift">ช่วงเวลาหรือเวร</label>
+                    <select id="f-shift">
+                      <option value="ทุกช่วงเวลา (24 ชม.)">ทุกช่วงเวลา (24 ชม.)</option>
+                      <option value="ในเวลาราชการ (08:30–16:30 น.)">ในเวลาราชการ (08:30–16:30 น.)</option>
+                      <option value="นอกเวลาราชการ (บ่าย-ดึก / วันหยุด)">นอกเวลาราชการ (บ่าย-ดึก / วันหยุด)</option>
+                      <option value="เวรเช้า (08:00–16:00 น.)">เวรเช้า (08:00–16:00 น.)</option>
+                      <option value="เวรบ่าย (16:00–24:00 น.)">เวรบ่าย (16:00–24:00 น.)</option>
+                      <option value="เวรดึก (00:00–08:00 น.)">เวรดึก (00:00–08:00 น.)</option>
+                      <option value="ระบุช่วงเวลาเอง">ระบุช่วงเวลาเอง</option>
+                    </select>
+                    <input type="text" id="f-shift-custom" class="hidden" aria-label="ระบุช่วงเวลา" placeholder="เช่น 16:30–20:30 น. วันจันทร์-ศุกร์">
+                  </div>
+                  <div class="field">
+                    <label for="f-sex">เพศ</label>
+                    <select id="f-sex">
+                      <option value="ทุกเพศ">ทุกเพศ</option>
+                      <option value="เฉพาะเพศชาย">ชาย</option>
+                      <option value="เฉพาะเพศหญิง">หญิง</option>
                     </select>
                   </div>
                   <div class="field">
-                    <label for="f-kpi-detail">รายละเอียดเกณฑ์ตัวชี้วัดเพิ่มเติม <span class="opt-tag">(ถ้ามี)</span></label>
-                    <input type="text" id="f-kpi-detail" placeholder="เช่น นับเฉพาะโรคเดิม (Same ICD), ตัดเคสนัดล่วงหน้า, เป้าหมาย <= 120 นาที">
+                    <label for="f-age">กลุ่มอายุ</label>
+                    <select id="f-age">
+                      <option value="ทุกช่วงอายุ">ทุกช่วงอายุ</option>
+                      <option value="เด็กอายุต่ำกว่า 15 ปี">เด็กอายุต่ำกว่า 15 ปี</option>
+                      <option value="วัยทำงาน 15–59 ปี">วัยทำงาน 15–59 ปี</option>
+                      <option value="ผู้สูงอายุ 60 ปีขึ้นไป">ผู้สูงอายุ 60 ปีขึ้นไป</option>
+                      <option value="อายุ 35 ปีขึ้นไป">อายุ 35 ปีขึ้นไป</option>
+                      <option value="ระบุช่วงอายุเอง">ระบุช่วงอายุเอง</option>
+                    </select>
+                    <input type="text" id="f-age-custom" class="hidden" aria-label="ระบุช่วงอายุ" placeholder="เช่น 30–59 ปี">
                   </div>
+                  <div class="field">
+                    <label for="f-pttype">สิทธิการรักษา</label>
+                    <input type="text" id="f-pttype" value="ทุกสิทธิการรักษา" placeholder="พิมพ์ชื่อสิทธิเพื่อค้นหา">
+                  </div>
+                  <div class="field">
+                    <label for="f-vital">สถานะการมีชีวิต</label>
+                    <select id="f-vital">
+                      <option value="ทั้งหมด (รวมผู้ที่เสียชีวิตภายหลัง)">ทั้งหมด</option>
+                      <option value="เฉพาะผู้ที่ยังมีชีวิตอยู่ปัจจุบัน">เฉพาะผู้ที่ยังมีชีวิตอยู่</option>
+                      <option value="เฉพาะผู้เสียชีวิต">เฉพาะผู้เสียชีวิต</option>
+                    </select>
+                  </div>
+                  <div class="field full">
+                    <label for="f-icd-exclude">รหัสโรคที่ไม่ต้องการ</label>
+                    <input type="text" id="f-icd-exclude" placeholder="พิมพ์ชื่อโรค รหัส หรือช่วงรหัส">
+                    <div class="chips" id="icd-excl-chips">
+                      <button type="button" class="chip" data-excl-add="Z00-Z99">กลุ่ม Z ทั้งหมด</button>
+                      <button type="button" class="chip" data-excl-add="Z480">ล้างแผล Z480</button>
+                      <button type="button" class="chip" data-excl-add="O80">คลอดปกติ O80</button>
+                    </div>
+                  </div>
+                  <div class="field full">
+                    <label for="f-extra">เงื่อนไขอื่นๆ</label>
+                    <textarea id="f-extra" rows="3" placeholder="เช่น ชื่อแพทย์ หรือคอลัมน์พิเศษที่ต้องการในตาราง"></textarea>
+                  </div>
+                </div>
+              </details>
+            </section>
+
+            <!-- ============ STEP 4 ============ -->
+            <section class="step" data-step="4" aria-labelledby="step4-h">
+              <header class="step-head">
+                <span class="step-icon t-lilac" aria-hidden="true"><svg class="icon"><use href="#i-chart"/></svg></span>
+                <div>
+                  <h2 id="step4-h" tabindex="-1">รูปแบบผลลัพธ์</h2>
+                  <p>เลือกว่าต้องการตัวเลขสรุป หรือรายชื่อผู้ป่วยรายบุคคล</p>
+                </div>
+              </header>
+
+              <div class="field" role="radiogroup" aria-labelledby="lbl-output">
+                <span class="label" id="lbl-output">ต้องการข้อมูลแบบใด <span class="req">*</span></span>
+                <div class="choices cols-2">
+                  <label class="choice"><input type="radio" name="output_mode" value="summary_only" checked><span class="choice-body"><span class="choice-icon t-blue" aria-hidden="true"><svg class="icon"><use href="#i-chart"/></svg></span><span class="choice-text"><span class="choice-title">ตัวเลขสรุป</span><span class="choice-desc">ไม่มีชื่อหรือ HN เหมาะกับรายงาน HA และสถิติทั่วไป</span></span></span></label>
+                  <label class="choice"><input type="radio" name="output_mode" value="individual_list"><span class="choice-body"><span class="choice-icon t-coral" aria-hidden="true"><svg class="icon"><use href="#i-list"/></svg></span><span class="choice-text"><span class="choice-title">รายบุคคล</span><span class="choice-desc">มี HN หรือชื่อ ต้องระบุหัวหน้าผู้อนุมัติ</span></span></span></label>
                 </div>
               </div>
 
-              <!-- Dynamic Sub-panel: Clinical / Lab / Drug / Other -->
-              <div id="cat-panel-clinical" class="sub-panel hidden">
+              <div id="panel-summary" class="field" role="group" aria-labelledby="lbl-dims">
+                <span class="label" id="lbl-dims">แยกตารางตาม <span class="opt">ไม่เลือกก็ได้ จะสรุปเป็นยอดรวม</span></span>
+                <div class="checks">
+                  <label><input type="checkbox" name="sum_dims" value="แยกตามปีงบประมาณ"><span>ปีงบประมาณ</span></label>
+                  <label><input type="checkbox" name="sum_dims" value="แยกตามรายเดือน"><span>รายเดือน</span></label>
+                  <label><input type="checkbox" name="sum_dims" value="แยกตามรหัสโรค"><span>รหัสโรค</span></label>
+                  <label><input type="checkbox" name="sum_dims" value="แยกจุดบริการ OPD/ER/IPD"><span>จุดบริการ</span></label>
+                  <label><input type="checkbox" name="sum_dims" value="แยกหอผู้ป่วย / จุดส่งต่อ"><span>หอผู้ป่วย / จุดส่งต่อ</span></label>
+                  <label><input type="checkbox" name="sum_dims" value="แยกตามตำบล"><span>ตำบล</span></label>
+                  <label><input type="checkbox" name="sum_dims" value="แยกตามหมู่บ้าน"><span>หมู่บ้าน</span></label>
+                  <label><input type="checkbox" name="sum_dims" value="แยกตามเพศ"><span>เพศ</span></label>
+                  <label><input type="checkbox" name="sum_dims" value="แยกตามกลุ่มอายุ"><span>กลุ่มอายุ</span></label>
+                  <label><input type="checkbox" name="sum_dims" value="แยกตามสิทธิการรักษา"><span>สิทธิการรักษา</span></label>
+                </div>
+              </div>
+
+              <div id="panel-individual" class="hidden">
+                <div class="alert warn">
+                  <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+                  <div>ข้อมูลส่วนบุคคลอยู่ภายใต้กฎหมายคุ้มครองข้อมูลส่วนบุคคล (PDPA) เลือกเฉพาะคอลัมน์ที่จำเป็น ไฟล์จะส่งผ่านช่องทางที่ปลอดภัยและไม่อัปโหลดขึ้นเว็บนี้</div>
+                </div>
+                <div class="field" id="grp-cols" role="group" aria-labelledby="lbl-cols">
+                  <span class="label" id="lbl-cols">คอลัมน์ที่จำเป็น <span class="req">*</span></span>
+                  <div class="checks">
+                    <label><input type="checkbox" name="ind_cols" value="HN" checked><span>HN</span></label>
+                    <label><input type="checkbox" name="ind_cols" value="AN (เลขผู้ป่วยใน)"><span>AN (ผู้ป่วยใน)</span></label>
+                    <label><input type="checkbox" name="ind_cols" value="ชื่อ-สกุล"><span>ชื่อ-สกุล</span></label>
+                    <label><input type="checkbox" name="ind_cols" value="เลขบัตรประชาชน (CID)"><span>เลขบัตรประชาชน (เฉพาะที่จำเป็นมาก)</span></label>
+                    <label><input type="checkbox" name="ind_cols" value="เพศ/อายุ" checked><span>เพศ / อายุ</span></label>
+                    <label><input type="checkbox" name="ind_cols" value="วันที่รับบริการ/แอดมิท" checked><span>วันที่รับบริการ</span></label>
+                    <label><input type="checkbox" name="ind_cols" value="สิทธิการรักษา"><span>สิทธิการรักษา</span></label>
+                    <label><input type="checkbox" name="ind_cols" value="รหัสโรค (ICD-10)" checked><span>รหัสโรค</span></label>
+                    <label><input type="checkbox" name="ind_cols" value="ที่อยู่ (หมู่/ตำบล)"><span>ที่อยู่ (หมู่ / ตำบล)</span></label>
+                    <label><input type="checkbox" name="ind_cols" value="เบอร์โทรผู้ป่วย"><span>เบอร์โทรผู้ป่วย</span></label>
+                    <label><input type="checkbox" name="ind_cols" value="ผลแล็บ / ยา / หัตถการ"><span>ผลแล็บ / ยา / หัตถการ</span></label>
+                    <label><input type="checkbox" name="ind_cols" value="หอผู้ป่วย / จุดส่งต่อ"><span>หอผู้ป่วย / จุดส่งต่อ</span></label>
+                  </div>
+                </div>
                 <div class="grid">
                   <div class="field">
-                    <label for="f-clin-focus">หัวข้อข้อมูลเฉพาะทาง</label>
-                    <select id="f-clin-focus">
-                      <option value="ผลตรวจทางห้องปฏิบัติการ (Lab เช่น HbA1c, FBS, DTX, Cr)">ผลตรวจทางห้องปฏิบัติการ (Lab เช่น HbA1c, FBS, DTX, Cr)</option>
-                      <option value="รายการยา / การสั่งใช้ยา">รายการยา / การสั่งใช้ยา</option>
-                      <option value="หัตถการ / รังสีวิทยา (X-ray / Ultrasound / ทำแผล)">หัตถการ / รังสีวิทยา (X-ray / Ultrasound / ทำแผล)</option>
-                      <option value="การคัดกรองประชากร (คัดกรองแล้ว / ยังไม่คัดกรอง)">การคัดกรองประชากร (คัดกรองแล้ว / ยังไม่คัดกรอง)</option>
-                      <option value="ค่าใช้จ่าย / รายการค่ารักษา / สิทธิการเบิกจ่าย">ค่าใช้จ่าย / รายการค่ารักษา / สิทธิการเบิกจ่าย</option>
-                      <option value="เวชระเบียน / ทะเบียนผู้ป่วย / ระบบ HOSxP">เวชระเบียน / ทะเบียนผู้ป่วย / ระบบ HOSxP</option>
+                    <label for="f-pdpa-approval-type">สถานะการอนุมัติจากหัวหน้า <span class="req">*</span></label>
+                    <select id="f-pdpa-approval-type">
+                      <option value="หัวหน้าหน่วยงานรับทราบและเห็นชอบแล้ว">หัวหน้ารับทราบและเห็นชอบแล้ว</option>
+                      <option value="มีบันทึกข้อความอนุมัติแล้ว">มีบันทึกข้อความอนุมัติแล้ว</option>
+                      <option value="อยู่ระหว่างขออนุมัติ / ขอให้ฝ่ายสารสนเทศพิจารณา">อยู่ระหว่างขออนุมัติ</option>
                     </select>
                   </div>
                   <div class="field">
-                    <label for="f-clin-detail">ชื่อรายการ / เกณฑ์ค่าที่ต้องการ <span class="req">*</span></label>
-                    <input type="text" id="f-clin-detail" placeholder="พิมพ์ค้นหาชื่อแล็บ/ยาจาก HOSxP หรือกด ▾ เลือกหลายรายการ (พิมพ์เกณฑ์เองได้)">
-                    <div class="hint" id="clin-detail-hint">ค้นหาจากรายการแล็บ (416 รายการ) หรือรายการยา (420 รายการ) ตามหัวข้อที่เลือก และพิมพ์เงื่อนไขค่าเพิ่มเองได้</div>
+                    <label for="f-pdpa-memo-no">เลขที่บันทึกข้อความ <span class="opt">ไม่บังคับ</span></label>
+                    <input type="text" id="f-pdpa-memo-no" placeholder="เช่น กส 0033.301/123">
                   </div>
                 </div>
               </div>
-            </div>
 
-            <!-- 3.2 Date Range -->
-            <div class="sub-divider">ช่วงเวลาและจุดบริการ</div>
-
-            <div class="field full">
-              <span class="field-label">ช่วงเวลาของข้อมูล <span class="req">*</span></span>
-              <div class="chip-row" id="date-preset-chips">
-                <button type="button" class="chip-btn" data-preset="fy2570">ปีงบ 2570 (ต.ค.69–ก.ย.70)</button>
-                <button type="button" class="chip-btn active" data-preset="fy2569">ปีงบ 2569 (ต.ค.68–ก.ย.69)</button>
-                <button type="button" class="chip-btn" data-preset="fy2568">ปีงบ 2568 (ต.ค.67–ก.ย.68)</button>
-                <button type="button" class="chip-btn" data-preset="fy3y">ย้อนหลัง 3 ปีงบ (67–69)</button>
-                <button type="button" class="chip-btn" data-preset="fy4y">ย้อนหลัง 4 ปีงบ (66–69)</button>
-                <button type="button" class="chip-btn" data-preset="this_month">เดือนนี้</button>
-                <button type="button" class="chip-btn" data-preset="custom">กำหนดวันที่เอง</button>
-              </div>
-            </div>
-            <div class="field">
-              <label for="f-date-start">วันที่เริ่มต้น (ค.ศ.) <span class="req">*</span></label>
-              <input type="date" id="f-date-start" required>
-            </div>
-            <div class="field">
-              <label for="f-date-end">วันที่สิ้นสุด (ค.ศ.) <span class="req">*</span></label>
-              <input type="date" id="f-date-end" required>
-            </div>
-            <div class="field full" style="margin-top:-8px;">
-              <div class="hint ok" id="date-range-thai"></div>
-            </div>
-
-            <!-- Service Points -->
-            <div class="field full">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                <span class="field-label">จุดบริการที่ต้องการ (เลือกอย่างน้อย 1 ข้อ) <span class="req">*</span></span>
-                <div class="chip-row" id="sp-quick-chips" style="margin-top:0;">
-                  <button type="button" class="chip-btn" data-sp="opd_er">เลือก OPD + ER</button>
-                  <button type="button" class="chip-btn" data-sp="all_core">เลือก OPD + ER + IPD</button>
+              <div class="group">
+                <div class="grid">
+                  <div class="field">
+                    <label for="f-approver-name">หัวหน้าหน่วยงาน / ผู้อนุมัติ <span class="req hidden" id="req-approver-1">*</span><span class="opt" id="opt-approver-1">ไม่บังคับ</span></label>
+                    <input type="text" id="f-approver-name" placeholder="พิมพ์ชื่อเพื่อค้นหา">
+                  </div>
+                  <div class="field">
+                    <label for="f-approver-pos">ตำแหน่งผู้อนุมัติ <span class="req hidden" id="req-approver-2">*</span><span class="opt" id="opt-approver-2">ไม่บังคับ</span></label>
+                    <input type="text" id="f-approver-pos" placeholder="พิมพ์หรือเลือกจากรายการ">
+                  </div>
                 </div>
               </div>
-              <div class="choice-grid cols-4">
-                <label class="choice-card">
-                  <input type="checkbox" name="service_points" value="ผู้ป่วยนอก (OPD ปกติ)">
-                  <div><div class="choice-title">OPD ปกติ</div><div class="choice-desc">ห้องตรวจผู้ป่วยนอก</div></div>
-                </label>
-                <label class="choice-card">
-                  <input type="checkbox" name="service_points" value="ห้องฉุกเฉิน (ER)">
-                  <div><div class="choice-title">ห้องฉุกเฉิน (ER)</div><div class="choice-desc">งานอุบัติเหตุฉุกเฉิน</div></div>
-                </label>
-                <label class="choice-card">
-                  <input type="checkbox" name="service_points" value="ผู้ป่วยใน (IPD)" id="sp-ipd-chk">
-                  <div><div class="choice-title">ผู้ป่วยใน (IPD)</div><div class="choice-desc">แอดมิทหอผู้ป่วย</div></div>
-                </label>
-                <label class="choice-card">
-                  <input type="checkbox" name="service_points" value="คลินิกเฉพาะ/หอผู้ป่วย" id="sp-clinic-chk">
-                  <div><div class="choice-title">คลินิกเฉพาะ / วอร์ด</div><div class="choice-desc">DM/HT, COPD, ระบุวอร์ด</div></div>
-                </label>
-              </div>
-              <div id="clinic-detail-wrap" class="inline-extra hidden">
-                <input type="text" id="f-clinic-detail" placeholder="พิมพ์ค้นหา หรือกด ▾ เลือกคลินิกเฉพาะ (31 แห่ง) / หอผู้ป่วย (3 วอร์ด)">
-                <div class="hint">เลือกได้หลายคลินิกหรือหอผู้ป่วยพร้อมกัน หรือพิมพ์ระบุเองได้</div>
-              </div>
 
-              <!-- Smart IPD Date Basis (shown only when IPD is checked) -->
-              <div id="ipd-basis-panel" class="sub-panel hidden" style="margin-top:10px;">
-                <span class="field-label" style="margin-bottom:6px;">เกณฑ์วันที่สำหรับผู้ป่วยใน (IPD) <span class="req">*</span></span>
-                <div class="choice-grid">
-                  <label class="choice-card">
-                    <input type="radio" name="ipd_date_basis" value="ยึดวันที่จำหน่าย (Discharge / dchdate)" checked>
-                    <div><div class="choice-title">ยึดวันที่จำหน่าย (Discharge)</div><div class="choice-desc">มาตรฐานรายงานสถิติ IPD / สปสช.</div></div>
-                  </label>
-                  <label class="choice-card">
-                    <input type="radio" name="ipd_date_basis" value="ยึดวันที่รับไว้รักษา (Admit / regdate)">
-                    <div><div class="choice-title">ยึดวันที่รับไว้รักษา (Admit)</div><div class="choice-desc">นับตามวันที่ผู้ป่วยนอน รพ.</div></div>
-                  </label>
+              <div class="group">
+                <div class="field" role="radiogroup" aria-labelledby="lbl-format">
+                  <span class="label" id="lbl-format">รูปแบบไฟล์ <span class="req">*</span></span>
+                  <div class="choices cols-3">
+                    <label class="choice"><input type="radio" name="file_format" value="Microsoft Excel (.xlsx)" checked><span class="choice-body"><span class="choice-icon t-mint" aria-hidden="true"><svg class="icon"><use href="#i-sheet"/></svg></span><span class="choice-text"><span class="choice-title">Excel</span><span class="choice-desc">แก้ไขและคำนวณต่อได้</span></span></span></label>
+                    <label class="choice"><input type="radio" name="file_format" value="CSV (.csv)"><span class="choice-body"><span class="choice-icon t-blue" aria-hidden="true"><svg class="icon"><use href="#i-braces"/></svg></span><span class="choice-text"><span class="choice-title">CSV</span><span class="choice-desc">ข้อมูลดิบสำหรับนำเข้าระบบอื่น</span></span></span></label>
+                    <label class="choice"><input type="radio" name="file_format" value="PDF (.pdf)"><span class="choice-body"><span class="choice-icon t-coral" aria-hidden="true"><svg class="icon"><use href="#i-file"/></svg></span><span class="choice-text"><span class="choice-title">PDF</span><span class="choice-desc">พร้อมพิมพ์</span></span></span></label>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="f-counting">นับจำนวนแบบใด <span class="req">*</span></label>
+                  <select id="f-counting">
+                    <option value="เอาทั้งจำนวนคนไม่ซ้ำและจำนวนครั้ง" selected>ทั้งจำนวนคนและจำนวนครั้ง (แนะนำ)</option>
+                    <option value="จำนวนคนไม่ซ้ำ (Unique HN)">จำนวนคน (ไม่นับคนซ้ำ)</option>
+                    <option value="จำนวนครั้ง / ใบส่งต่อ / รายการ (Visit / AN)">จำนวนครั้ง / ใบส่งต่อ / รายการ</option>
+                  </select>
                 </div>
               </div>
-            </div>
+            </section>
 
-            <!-- Shift & Counting Unit -->
-            <div class="field">
-              <label for="f-shift">ช่วงเวลา / เวรบริการ</label>
-              <select id="f-shift">
-                <option value="ทุกช่วงเวลา (24 ชม.)">ทุกช่วงเวลา (24 ชม.)</option>
-                <option value="ในเวลาราชการ (08:30–16:30 น.)">ในเวลาราชการ (08:30–16:30 น.)</option>
-                <option value="นอกเวลาราชการ (บ่าย-ดึก / วันหยุด)">นอกเวลาราชการ (บ่าย-ดึก / วันหยุด)</option>
-                <option value="เวรเช้า (08:00–16:00 น.)">เวรเช้า (08:00–16:00 น.)</option>
-                <option value="เวรบ่าย (16:00–24:00 น.)">เวรบ่าย (16:00–24:00 น.)</option>
-                <option value="เวรดึก (00:00–08:00 น.)">เวรดึก (00:00–08:00 น.)</option>
-                <option value="ระบุช่วงเวลาเอง">ระบุช่วงเวลาเอง</option>
-              </select>
-              <input type="text" id="f-shift-custom" class="inline-extra hidden" placeholder="เช่น 16:30–20:30 น. เฉพาะวันจันทร์-ศุกร์">
-            </div>
+            <!-- ============ STEP 5 ============ -->
+            <section class="step" data-step="5" aria-labelledby="step5-h">
+              <header class="step-head">
+                <span class="step-icon t-yellow" aria-hidden="true"><svg class="icon"><use href="#i-send"/></svg></span>
+                <div>
+                  <h2 id="step5-h" tabindex="-1">ตรวจสอบและส่ง</h2>
+                  <p>อ่านทวนอีกครั้ง หากต้องการเปลี่ยนให้กดแก้ไขในหัวข้อนั้น</p>
+                </div>
+              </header>
+              <div id="live-summary"></div>
 
-            <div class="field">
-              <label for="f-counting">หน่วยนับที่ต้องการ <span class="req">*</span></label>
-              <select id="f-counting">
-                <option value="เอาทั้งจำนวนคนไม่ซ้ำและจำนวนครั้ง" selected>ทั้งจำนวนคนไม่ซ้ำ และจำนวนครั้ง (แนะนำ)</option>
-                <option value="จำนวนคนไม่ซ้ำ (Unique HN)">เฉพาะจำนวนคนไม่ซ้ำ (Unique HN)</option>
-                <option value="จำนวนครั้ง / ใบส่งต่อ / รายการ (Visit / AN)">เฉพาะจำนวนครั้ง / ใบส่งต่อ / รายการ (Visit / AN)</option>
-              </select>
-            </div>
-
-            <!-- Area Scope (SAFE DEFAULT: ALL HOSPITAL PATIENTS) -->
-            <div class="sub-divider">ขอบเขตพื้นที่และเกณฑ์รหัสโรค</div>
-
-            <div class="field full">
-              <span class="field-label">ขอบเขตพื้นที่ประชากร <span class="req">*</span></span>
-              <div class="choice-grid">
-                <label class="choice-card">
-                  <input type="radio" name="area_scope" value="ผู้ป่วยทั้งหมดของ รพ.นาคู (ไม่จำกัดพื้นที่ รวมนอกอำเภอ)" checked>
-                  <div>
-                    <div class="choice-title">ผู้ป่วยทั้งหมดของ รพ.นาคู (ค่าเริ่มต้น)</div>
-                    <div class="choice-desc">ไม่จำกัดพื้นที่ รวมผู้ป่วยนอกอำเภอทั้งหมด (เหมาะกับงานภาพรวม รพ., ER, IPD, ส่งต่อ)</div>
-                  </div>
-                </label>
-                <label class="choice-card">
-                  <input type="radio" name="area_scope" value="ทั้งอำเภอนาคู (ครบทั้ง 5 ตำบล ที่มารับบริการ รพ.นาคู)">
-                  <div>
-                    <div class="choice-title">ทั้งอำเภอนาคู (ครบทั้ง 5 ตำบล)</div>
-                    <div class="choice-desc">ชาว อ.นาคูทุกตำบลที่มารับบริการ รพ.นาคู (รวมเขต รพ.สต.)</div>
-                  </div>
-                </label>
-                <label class="choice-card">
-                  <input type="radio" name="area_scope" value="เฉพาะเขตรับผิดชอบปฐมภูมิ รพ.นาคู (7 หมู่บ้าน ต.นาคู, Type 1 และ Type 3)">
-                  <div>
-                    <div class="choice-title">เฉพาะเขตรับผิดชอบ รพ.นาคู (7 หมู่บ้าน)</div>
-                    <div class="choice-desc">ประชากรปฐมภูมิ Type 1 และ Type 3 ใน 7 หมู่บ้าน ต.นาคู</div>
-                  </div>
-                </label>
-                <label class="choice-card">
-                  <input type="radio" name="area_scope" value="ระบุตำบล/หมู่บ้านเฉพาะ" id="area-custom-radio">
-                  <div>
-                    <div class="choice-title">ระบุตำบล / หมู่บ้านเฉพาะ</div>
-                    <div class="choice-desc">เจาะจงพื้นที่เองด้านล่าง</div>
-                  </div>
+              <div class="field hidden" id="pdpa-ack-wrap">
+                <label class="check-row consent">
+                  <input type="checkbox" id="f-pdpa-ack">
+                  <span>ข้าพเจ้ารับรองว่าจะใช้ข้อมูลตามวัตถุประสงค์ที่ขอเท่านั้น ไม่เผยแพร่ต่อบุคคลภายนอก และลบไฟล์เมื่อใช้งานเสร็จ <span class="req">*</span></span>
                 </label>
               </div>
-              <div id="area-detail-wrap" class="inline-extra hidden">
-                <input type="text" id="f-area-detail" placeholder="พิมพ์ค้นหา หรือกด ▾ เลือกตำบล / หมู่บ้าน อ.นาคู (เลือกได้หลายพื้นที่)">
-                <div class="hint">มีครบ 5 ตำบล อ.นาคู และ 7 หมู่บ้านเขตรับผิดชอบ รพ.นาคู หรือพิมพ์ระบุพื้นที่อื่นเองได้</div>
+            </section>
+
+            <div id="form-error" class="alert danger hidden" role="alert"></div>
+
+            <div class="form-actions">
+              <button type="button" class="btn btn-quiet-text" id="btn-reset-form">ล้างข้อมูลทั้งหมด</button>
+              <div class="form-actions-main">
+                <button type="button" class="btn btn-secondary hidden" id="btn-prev">ย้อนกลับ</button>
+                <button type="button" class="btn btn-primary" id="btn-next">ถัดไป</button>
+                <button type="submit" class="btn btn-primary hidden" id="btn-submit">ส่งคำขอ</button>
               </div>
             </div>
+          </form>
+        </div>
+      </section>
 
-            <!-- ICD-10 -->
-            <div class="field full">
-              <span class="field-label">เกณฑ์รหัสโรค (ICD-10) <span class="req">*</span></span>
-              <div class="choice-grid cols-3">
-                <label class="choice-card">
-                  <input type="radio" name="icd_mode" value="เฉพาะรหัสโรคหลัก (PDX)" checked>
-                  <div><div class="choice-title">เฉพาะรหัสโรคหลัก (PDX)</div><div class="choice-desc">วินิจฉัยหลักของครั้งนั้น</div></div>
-                </label>
-                <label class="choice-card">
-                  <input type="radio" name="icd_mode" value="ทุกตำแหน่งรหัสโรค (โรคหลักและโรคร่วม)">
-                  <div><div class="choice-title">ทุกตำแหน่งรหัสโรค</div><div class="choice-desc">รวมโรคหลักและโรคร่วมทั้งหมด</div></div>
-                </label>
-                <label class="choice-card">
-                  <input type="radio" name="icd_mode" value="ไม่จำกัดโรค (ALL)">
-                  <div><div class="choice-title">ไม่จำกัดโรค (ALL)</div><div class="choice-desc">ดึงทุกโรคตามเงื่อนไขอื่น</div></div>
-                </label>
-              </div>
+      <!-- ==================== VIEW 2: TRACKING ==================== -->
+      <section id="view-track" class="view">
+        <div class="page-head hero hero-track">
+            <div class="hero-text">
+              <h1>ติดตามสถานะ</h1>
+              <p>ดูความคืบหน้าของคำขอ หน้านี้ไม่แสดงเบอร์ติดต่อและไม่มีข้อมูลผู้ป่วย</p>
             </div>
-
-            <div class="field" id="icd-input-wrap">
-              <label for="f-icd-codes">รหัสโรคที่ต้องการ <span class="req">*</span></label>
-              <input type="text" id="f-icd-codes" placeholder="พิมพ์ค้นหาด้วยรหัส (J449), ชื่อไทย (หืด, เบาหวาน), ชื่ออังกฤษ (COPD) หรือกด ▾">
-              <div class="chip-row" id="icd-quick-chips">
-                <button type="button" class="chip-btn" data-icd-add="E10-E14">เบาหวาน (E10-E14)</button>
-                <button type="button" class="chip-btn" data-icd-add="I10">ความดัน (I10)</button>
-                <button type="button" class="chip-btn" data-icd-add="J449">COPD (J449)</button>
-                <button type="button" class="chip-btn" data-icd-add="J459">หืด (J459)</button>
-                <button type="button" class="chip-btn" data-icd-add="N181-N189">ไตเรื้อรัง (N18)</button>
-              </div>
-              <div class="hint" id="icd-helper">ค้นหาจาก 4,602 รหัสโรคที่ใช้จริงใน รพ.นาคู เลือกได้หลายรหัสเป็นแท็ก หรือพิมพ์ช่วงรหัสเช่น E10-E14 แล้วกด Enter</div>
-            </div>
-            <div class="field" id="icd-match-wrap">
-              <label for="f-icd-match">ลักษณะการจับคู่รหัสโรค</label>
-              <select id="f-icd-match">
-                <option value="ตรงตัวตามรหัสที่ระบุ">ตรงตัวตามรหัสที่ระบุ (เช่น J449 เฉพาะ J449)</option>
-                <option value="รวมรหัสย่อยทั้งหมดในกลุ่ม">รวมรหัสย่อยทั้งหมดในกลุ่ม (เช่น J44 รวม J440–J449)</option>
-                <option value="ตามช่วงรหัสโรคที่ระบุ">ตามช่วงรหัสโรค (เช่น E100–E149)</option>
-              </select>
-            </div>
-            <div class="field full">
-              <label for="f-icd-exclude">รหัสโรคที่ต้องการตัดออก (Exclude) <span class="opt-tag">(ไม่บังคับ)</span></label>
-              <input type="text" id="f-icd-exclude" placeholder="พิมพ์ค้นหารหัสโรคที่ต้องการตัดออก หรือพิมพ์ช่วงเช่น Z00-Z99 แล้วกด Enter">
-              <div class="chip-row" id="icd-excl-chips">
-                <button type="button" class="chip-btn" data-excl-add="Z00-Z99">ตัดกลุ่ม Z ทั้งหมด (Z00-Z99)</button>
-                <button type="button" class="chip-btn" data-excl-add="Z480">ตัดล้างแผล (Z480)</button>
-                <button type="button" class="chip-btn" data-excl-add="O80">ตัดคลอดปกติ (O80)</button>
-              </div>
-            </div>
-
-            <!-- Demographics & Entitlement -->
-            <div class="sub-divider">ตัวกรองประชากร สิทธิการรักษา และเงื่อนไขเพิ่มเติม</div>
-
-            <div class="field">
-              <label for="f-sex">เพศ</label>
-              <select id="f-sex">
-                <option value="ทุกเพศ">ทุกเพศ</option>
-                <option value="เฉพาะเพศชาย">เฉพาะเพศชาย</option>
-                <option value="เฉพาะเพศหญิง">เฉพาะเพศหญิง</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="f-age">กลุ่มอายุ</label>
-              <select id="f-age">
-                <option value="ทุกช่วงอายุ">ทุกช่วงอายุ</option>
-                <option value="เด็กอายุต่ำกว่า 15 ปี">เด็กอายุต่ำกว่า 15 ปี</option>
-                <option value="วัยทำงาน 15–59 ปี">วัยทำงาน 15–59 ปี</option>
-                <option value="ผู้สูงอายุ 60 ปีขึ้นไป">ผู้สูงอายุ 60 ปีขึ้นไป</option>
-                <option value="อายุ 35 ปีขึ้นไป">อายุ 35 ปีขึ้นไป</option>
-                <option value="ระบุช่วงอายุเอง">ระบุช่วงอายุเอง</option>
-              </select>
-              <input type="text" id="f-age-custom" class="inline-extra hidden" placeholder="ระบุช่วงอายุ เช่น 30–59 ปี หรือ >= 75 ปี">
-            </div>
-            <div class="field">
-              <label for="f-pttype">สิทธิการรักษา</label>
-              <input type="text" id="f-pttype" value="ทุกสิทธิการรักษา" placeholder="พิมพ์ค้นหาชื่อสิทธิ / รหัสสิทธิ HOSxP หรือกด ▾">
-              <div class="hint">เลือกกลุ่มสิทธิหลัก หรือค้นหาจาก 66 สิทธิการรักษาใช้งานจริงใน HOSxP</div>
-            </div>
-            <div class="field">
-              <label for="f-vital">สถานะการมีชีวิต</label>
-              <select id="f-vital">
-                <option value="ทั้งหมด (รวมผู้ที่เสียชีวิตภายหลัง)">ทั้งหมด (รวมผู้มารับบริการแล้วเสียชีวิตภายหลัง)</option>
-                <option value="เฉพาะผู้ที่ยังมีชีวิตอยู่ปัจจุบัน">เฉพาะผู้ที่ยังมีชีวิตอยู่ปัจจุบัน</option>
-                <option value="เฉพาะผู้เสียชีวิต">เฉพาะผู้เสียชีวิต</option>
-              </select>
-            </div>
-            <div class="field full">
-              <label for="f-extra">เงื่อนไขเพิ่มเติมอื่นๆ <span class="opt-tag">(ไม่บังคับ)</span></label>
-              <textarea id="f-extra" placeholder="ระบุเงื่อนไขพิเศษอื่นๆ ที่ไม่อยู่ในตัวเลือกด้านบน เช่น ชื่อแพทย์, ชื่อยาเฉพาะตัว, หรือรูปแบบคอลัมน์พิเศษในตาราง"></textarea>
-            </div>
+            <svg class="hero-art" viewBox="0 0 330 230" aria-hidden="true" focusable="false"><use href="#art-mascot" x="66" y="4" width="226" height="217"/><use href="#art-lens" x="6" y="98" width="116" height="116"/><g color="#ff7557"><use href="#art-spark" x="292" y="30" width="32" height="32"/></g></svg>
           </div>
+
+        <div id="my-recent-box" class="recent hidden">
+          <span class="label">ยื่นล่าสุดจากเครื่องนี้</span>
+          <div class="chips" id="my-recent-chips"></div>
         </div>
 
-        <!-- SECTION 4: OUTPUT MODE & PDPA -->
-        <div class="card">
-          <div class="section-head">
-            <div class="section-num">4</div>
-            <div>
-              <h2>ประเภทผลลัพธ์ การอนุมัติ และความปลอดภัยข้อมูล (PDPA)</h2>
-              <p>แยกชัดเจนระหว่างยอดตัวเลขสรุป กับข้อมูลรายบุคคลที่มี HN/ชื่อ เพื่อความปลอดภัยของข้อมูลผู้ป่วย</p>
-            </div>
+        <div class="panel">
+          <div class="status-tabs" id="t-status-tabs" role="group" aria-label="กรองตามสถานะ"></div>
+          <div class="toolbar">
+            <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="t-search" aria-label="ค้นหาคำขอ" placeholder="ค้นหารหัสคำขอหรือชื่อรายงาน"></label>
+            <select id="t-dept" aria-label="กรองตามหน่วยงาน"><option value="all">ทุกหน่วยงาน</option></select>
+            <button type="button" class="btn btn-secondary btn-toggle" id="btn-filter-mine" aria-pressed="false">เฉพาะของฉัน <span class="count hidden" id="mine-count-pill">0</span></button>
+            <button type="button" class="btn btn-secondary" id="btn-refresh-track"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>รีเฟรช</button>
           </div>
-
-          <div class="choice-grid">
-            <label class="choice-card">
-              <input type="radio" name="output_mode" value="summary_only" checked>
-              <div>
-                <div class="choice-title">📊 เฉพาะตัวเลขสรุป (ไม่เอา HN/ชื่อ)</div>
-                <div class="choice-desc">ปลอดภัย รวดเร็ว ไม่มีข้อมูลส่วนบุคคล เหมาะกับรายงาน HA และสถิติทั่วไป</div>
-              </div>
-            </label>
-            <label class="choice-card pdpa-card">
-              <input type="radio" name="output_mode" value="individual_list">
-              <div>
-                <div class="choice-title">🔒 ข้อมูลรายบุคคล (มี HN / ชื่อ-สกุล)</div>
-                <div class="choice-desc">ข้อมูลอ่อนไหวตาม พ.ร.บ. PDPA บังคับระบุหัวหน้าผู้อนุมัติและใช้เท่าที่จำเป็น</div>
-              </div>
-            </label>
-          </div>
-
-          <!-- Panel A: Summary dimensions -->
-          <div id="panel-summary" class="sub-panel">
-            <div class="field-label" style="margin-bottom:8px;">ต้องการให้แยกตารางสรุปตามมิติใดบ้าง <span class="opt-tag">(เลือกเฉพาะที่ต้องการ หากไม่ติ๊กจะสรุปยอดรวมภาพรวม)</span></div>
-            <div class="choice-grid cols-4">
-              <label class="choice-card"><input type="checkbox" name="sum_dims" value="แยกตามปีงบประมาณ"><div class="choice-title">แยกปีงบประมาณ</div></label>
-              <label class="choice-card"><input type="checkbox" name="sum_dims" value="แยกตามรายเดือน"><div class="choice-title">แยกตามรายเดือน</div></label>
-              <label class="choice-card"><input type="checkbox" name="sum_dims" value="แยกตามรหัสโรค"><div class="choice-title">แยกรหัสโรค</div></label>
-              <label class="choice-card"><input type="checkbox" name="sum_dims" value="แยกจุดบริการ OPD/ER/IPD"><div class="choice-title">แยกจุดบริการ</div></label>
-              <label class="choice-card"><input type="checkbox" name="sum_dims" value="แยกหอผู้ป่วย / จุดส่งต่อ"><div class="choice-title">แยกหอผู้ป่วย / Refer</div></label>
-              <label class="choice-card"><input type="checkbox" name="sum_dims" value="แยกตามตำบล"><div class="choice-title">แยกตามตำบล</div></label>
-              <label class="choice-card"><input type="checkbox" name="sum_dims" value="แยกตามหมู่บ้าน"><div class="choice-title">แยกตามหมู่บ้าน</div></label>
-              <label class="choice-card"><input type="checkbox" name="sum_dims" value="แยกตามเพศ"><div class="choice-title">แยกตามเพศ</div></label>
-              <label class="choice-card"><input type="checkbox" name="sum_dims" value="แยกตามกลุ่มอายุ"><div class="choice-title">แยกกลุ่มอายุ</div></label>
-              <label class="choice-card"><input type="checkbox" name="sum_dims" value="แยกตามสิทธิการรักษา"><div class="choice-title">แยกสิทธิรักษา</div></label>
-            </div>
-          </div>
-
-          <!-- Panel B: Individual columns + PDPA warning -->
-          <div id="panel-individual" class="sub-panel hidden">
-            <div class="alert-box warn" style="margin-bottom:12px;">
-              <div><strong>คำเตือน พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA):</strong> เลือกเฉพาะคอลัมน์ที่จำเป็นต่อภารกิจจริง ไฟล์ข้อมูลรายบุคคลจะส่งมอบผ่านช่องทางที่ปลอดภัยเท่านั้น และไม่มีการอัปโหลดขึ้นหน้าเว็บนี้</div>
-            </div>
-            <div class="field-label" style="margin-bottom:8px;">คอลัมน์รายบุคคลที่จำเป็นต้องใช้ (เลือกเฉพาะที่จำเป็น) <span class="req">*</span></div>
-            <div class="choice-grid cols-4">
-              <label class="choice-card"><input type="checkbox" name="ind_cols" value="HN" checked><div class="choice-title">HN</div></label>
-              <label class="choice-card"><input type="checkbox" name="ind_cols" value="AN (เลขผู้ป่วยใน)"><div class="choice-title">AN (ผู้ป่วยใน)</div></label>
-              <label class="choice-card"><input type="checkbox" name="ind_cols" value="ชื่อ-สกุล"><div class="choice-title">ชื่อ-สกุล</div></label>
-              <label class="choice-card"><input type="checkbox" name="ind_cols" value="เลขบัตรประชาชน (CID)"><div class="choice-title">CID (เฉพาะจำเป็นมาก)</div></label>
-              <label class="choice-card"><input type="checkbox" name="ind_cols" value="เพศ/อายุ" checked><div class="choice-title">เพศ / อายุ</div></label>
-              <label class="choice-card"><input type="checkbox" name="ind_cols" value="วันที่รับบริการ/แอดมิท" checked><div class="choice-title">วันที่รับบริการ</div></label>
-              <label class="choice-card"><input type="checkbox" name="ind_cols" value="สิทธิการรักษา"><div class="choice-title">สิทธิการรักษา</div></label>
-              <label class="choice-card"><input type="checkbox" name="ind_cols" value="รหัสโรค (ICD-10)" checked><div class="choice-title">รหัสโรค</div></label>
-              <label class="choice-card"><input type="checkbox" name="ind_cols" value="ที่อยู่ (หมู่/ตำบล)"><div class="choice-title">ที่อยู่ (หมู่/ตำบล)</div></label>
-              <label class="choice-card"><input type="checkbox" name="ind_cols" value="เบอร์โทรผู้ป่วย"><div class="choice-title">เบอร์โทรผู้ป่วย</div></label>
-              <label class="choice-card"><input type="checkbox" name="ind_cols" value="ผลแล็บ / ยา / หัตถการ"><div class="choice-title">ผลแล็บ / ยา</div></label>
-              <label class="choice-card"><input type="checkbox" name="ind_cols" value="หอผู้ป่วย / จุดส่งต่อ"><div class="choice-title">หอผู้ป่วย / Refer</div></label>
-            </div>
-
-            <div class="grid" style="margin-top:14px;">
-              <div class="field">
-                <label for="f-pdpa-approval-type">สถานะการอนุมัติจากหัวหน้าหน่วยงาน <span class="req">*</span></label>
-                <select id="f-pdpa-approval-type">
-                  <option value="หัวหน้าหน่วยงานรับทราบและเห็นชอบแล้ว">หัวหน้าหน่วยงานรับทราบและเห็นชอบแล้ว</option>
-                  <option value="มีบันทึกข้อความอนุมัติแล้ว">มีบันทึกข้อความอนุมัติแล้ว (ระบุเลขที่ด้านขวา)</option>
-                  <option value="อยู่ระหว่างขออนุมัติ / ขอให้ฝ่ายสารสนเทศพิจารณา">อยู่ระหว่างขออนุมัติ / ขอให้ฝ่ายสารสนเทศพิจารณา</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="f-pdpa-memo-no">เลขที่บันทึกข้อความ / เอกสารอ้างอิง <span class="opt-tag">(ถ้ามี)</span></label>
-                <input type="text" id="f-pdpa-memo-no" placeholder="เช่น กส 0033.301/123 หรือแนบให้ภายหลัง">
-              </div>
-            </div>
-
-            <label class="choice-card pdpa-card" style="margin-top:12px;">
-              <input type="checkbox" id="f-pdpa-ack">
-              <div>
-                <div class="choice-title">ยืนยันการปฏิบัติตามนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA) <span class="req">*</span></div>
-                <div class="choice-desc">ข้าพเจ้ารับรองว่าจะนำข้อมูลไปใช้เฉพาะตามวัตถุประสงค์ที่ขอ ไม่เผยแพร่ต่อบุคคลภายนอก และลบไฟล์เมื่อสิ้นสุดการใช้งาน</div>
-              </div>
-            </label>
-          </div>
-
-          <div class="grid" style="margin-top:16px;">
-            <div class="field">
-              <label for="f-approver-name">ชื่อหัวหน้าหน่วยงาน / ผู้อนุมัติ <span class="req hidden" id="req-approver-1">*</span> <span class="opt-tag" id="opt-approver-1">(ไม่บังคับสำหรับยอดสรุป)</span></label>
-              <input type="text" id="f-approver-name" placeholder="พิมพ์ค้นหาชื่อหัวหน้าจากสมุดรายชื่อ รพ.นาคู หรือกด ▾">
-            </div>
-            <div class="field">
-              <label for="f-approver-pos">ตำแหน่งผู้อนุมัติ <span class="req hidden" id="req-approver-2">*</span> <span class="opt-tag" id="opt-approver-2">(ไม่บังคับสำหรับยอดสรุป)</span></label>
-              <input type="text" id="f-approver-pos" placeholder="พิมพ์ค้นหา หรือกด ▾ เลือกตำแหน่งผู้อนุมัติ">
-            </div>
-          </div>
-
-          <!-- Live summary preview -->
-          <div class="summary-box" style="margin-top:18px;">
-            <strong>ตรวจสอบสรุปคำขอก่อนส่ง</strong>
-            <div class="summary-grid" id="live-summary"></div>
-          </div>
-
-          <div id="form-error" class="alert-box danger hidden" style="margin-top:14px;"></div>
-
-          <div class="btn-row">
-            <button type="button" class="btn btn-secondary" id="btn-reset-form">ล้างฟอร์ม</button>
-            <button type="submit" class="btn btn-primary" id="btn-submit">ส่งคำขอข้อมูลและแจ้งขออนุญาต</button>
-          </div>
-        </div>
-      </form>
-    </section>
-
-    <!-- ==================== VIEW 2: PUBLIC TRACKING ==================== -->
-    <section id="view-track" class="view">
-      <div class="stats-grid">
-        <div class="stat-card"><div class="stat-label">คำขอทั้งหมด</div><div class="stat-num" id="st-total">-</div></div>
-        <div class="stat-card c-pending"><div class="stat-label">รอพิจารณาอนุมัติ</div><div class="stat-num" id="st-pending">-</div></div>
-        <div class="stat-card c-approved"><div class="stat-label">อนุมัติ / กำลังจัดทำ</div><div class="stat-num" id="st-approved">-</div></div>
-        <div class="stat-card c-done"><div class="stat-label">เสร็จเรียบร้อย</div><div class="stat-num" id="st-completed">-</div></div>
-      </div>
-
-      <div id="my-recent-box" class="card hidden" style="padding:14px 18px;margin-bottom:14px;">
-        <div style="font-size:0.84rem;font-weight:700;margin-bottom:8px;">คำขอที่ยื่นจากเครื่องนี้ล่าสุด:</div>
-        <div class="chip-row" id="my-recent-chips"></div>
-      </div>
-
-      <div class="card">
-        <div class="filter-bar track-filter-bar">
-          <input type="text" id="t-search" placeholder="ค้นหาด้วยรหัสคำขอ (REQ-70-0001), ชื่อรายงาน, หรือหน่วยงาน...">
-          <select id="t-status">
-            <option value="all">ทุกสถานะ</option>
-            <option value="pending">รอพิจารณาอนุมัติ</option>
-            <option value="approved">อนุมัติแล้ว / กำลังจัดทำ</option>
-            <option value="need_info">ขอข้อมูลเพิ่มเติม</option>
-            <option value="completed">เสร็จเรียบร้อย</option>
-            <option value="rejected">ไม่อนุมัติ</option>
-          </select>
-          <select id="t-dept">
-            <option value="all">ทุกหน่วยงาน</option>
-          </select>
-          <button type="button" class="btn btn-secondary" id="btn-filter-mine" title="กรองเฉพาะคำขอของฉัน (ตามชื่อบัญชี HOSxP ที่ล็อกอิน)">เฉพาะของฉัน <span class="tab-count hidden" id="mine-count-pill">0</span></button>
-          <button type="button" class="btn btn-secondary" id="btn-refresh-track">รีเฟรช</button>
-        </div>
-
-        <div id="track-alert" class="alert-box info hidden" style="margin-bottom:12px;"></div>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>รหัสคำขอ</th>
-                <th>วันที่ยื่น</th>
-                <th>หน่วยงาน / ผู้ขอ</th>
-                <th>ชื่อรายงาน &amp; ประเภท</th>
-                <th>กำหนดส่ง</th>
-                <th>สถานะ &amp; หมายเหตุ</th>
-                <th>รายละเอียด</th>
-              </tr>
-            </thead>
-            <tbody id="track-tbody">
-              <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:28px;">กำลังโหลดรายการคำขอ...</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="hint" style="margin-top:10px;">หมายเหตุ: หน้านี้ซ่อนเบอร์โทรศัพท์ อีเมล ช่องทางติดต่อ และไม่แสดงข้อมูลผู้ป่วยใดๆ ตามหลัก PDPA</div>
-      </div>
-    </section>
-
-    <!-- ==================== VIEW 3: ADMIN PANEL ==================== -->
-    <section id="view-admin" class="view">
-      <div id="admin-lock-card" class="card" style="max-width:500px;margin:0 auto;">
-        <div class="section-head">
-          <div class="section-num">🔐</div>
-          <div>
-            <h2>เข้าสู่ระบบผู้ดูแล (ฝ่ายสารสนเทศ)</h2>
-            <p>ผู้ดูแลระบบหลัก (บัญชี HOSxP <code>manza</code>) เข้าใช้งานหน้านี้ได้อัตโนมัติทันทีที่ล็อกอินโดยไม่ต้องกรอกรหัสเพิ่ม</p>
-          </div>
-        </div>
-        <div class="field">
-          <label for="a-pin">รหัสสำรอง Admin PIN (กรณีไม่ได้เข้าด้วยบัญชี Admin หลัก)</label>
-          <input type="password" id="a-pin" placeholder="กรอก Admin PIN (ถ้าตั้งไว้)">
-        </div>
-        <div id="admin-lock-error" class="alert-box danger hidden" style="margin-top:12px;"></div>
-        <div class="btn-row">
-          <button type="button" class="btn btn-primary" id="btn-admin-unlock">ปลดล็อกหน้าผู้ดูแล</button>
-        </div>
-      </div>
-
-      <div id="admin-panel" class="hidden">
-        <div class="stats-grid">
-          <div class="stat-card"><div class="stat-label">คำขอทั้งหมด</div><div class="stat-num" id="ast-total">-</div></div>
-          <div class="stat-card c-pending"><div class="stat-label">รอพิจารณาอนุมัติ</div><div class="stat-num" id="ast-pending">-</div></div>
-          <div class="stat-card c-approved"><div class="stat-label">กำลังจัดทำ / ขอข้อมูลเพิ่ม</div><div class="stat-num" id="ast-approved">-</div></div>
-          <div class="stat-card c-done"><div class="stat-label">เสร็จเรียบร้อย</div><div class="stat-num" id="ast-completed">-</div></div>
-        </div>
-
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
-            <div>
-              <h2 style="margin:0;font-size:1.1rem;">จัดการคำขอข้อมูลทั้งหมด <span class="pill-badge teal" id="admin-auth-badge" style="margin-left:6px;">👑 สิทธิ์ผู้ดูแล HOSxP</span></h2>
-              <div class="hint">แสดงช่องทางส่งไฟล์ เงื่อนไขเต็ม หลักฐาน PDPA และสถานะแจ้งเตือนเข้า OpenBot สำหรับฝ่ายสารสนเทศ</div>
-            </div>
-            <div style="display:flex;gap:8px;">
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-refresh">รีเฟรชรายการ</button>
-              <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-admin-lock">ล็อกออก</button>
-            </div>
-          </div>
-
-          <div class="filter-bar admin-filter-bar">
-            <input type="text" id="a-search" placeholder="ค้นหารหัสคำขอ, ชื่อผู้ขอ, เบอร์โทร, ชื่อรายงาน, หรือรหัสโรค...">
-            <select id="a-status">
-              <option value="all">ทุกสถานะ</option>
-              <option value="pending">รอพิจารณาอนุมัติ</option>
-              <option value="approved">อนุมัติแล้ว / กำลังจัดทำ</option>
-              <option value="need_info">ขอข้อมูลเพิ่มเติม</option>
-              <option value="completed">เสร็จเรียบร้อย</option>
-              <option value="rejected">ไม่อนุมัติ</option>
-            </select>
-          </div>
-
+          <div id="track-alert" class="alert info hidden"></div>
           <div class="table-wrap">
-            <table>
+            <table class="data-table">
               <thead>
-                <tr>
-                  <th>รหัสคำขอ</th>
-                  <th>ผู้ขอ / ช่องทางส่งไฟล์</th>
-                  <th>รายงาน &amp; เงื่อนไขหลัก</th>
-                  <th>Webhook</th>
-                  <th>สถานะปัจจุบัน</th>
-                  <th>จัดการ</th>
-                </tr>
+                <tr><th>คำขอ</th><th style="width:19%">ผู้ขอ</th><th>วันที่ยื่น</th><th>กำหนดส่ง</th><th>สถานะ</th><th><span class="sr-only">รายละเอียด</span></th></tr>
               </thead>
-              <tbody id="admin-tbody"></tbody>
+              <tbody id="track-tbody"></tbody>
             </table>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+
+      <!-- ==================== VIEW 3: ADMIN ==================== -->
+      <section id="view-admin" class="view">
+        <div id="admin-lock-card" class="panel lock-panel">
+          <h1>เข้าหน้าจัดการคำขอ</h1>
+          <p class="muted">บัญชีผู้ดูแลเข้าได้ทันทีหลังเข้าสู่ระบบ หากใช้บัญชีอื่นให้กรอกรหัสผู้ดูแล</p>
+          <div class="field">
+            <label for="a-pin">รหัสผู้ดูแล (Admin PIN)</label>
+            <input type="password" id="a-pin" autocomplete="off">
+          </div>
+          <div id="admin-lock-error" class="alert danger hidden" role="alert"></div>
+          <button type="button" class="btn btn-primary" id="btn-admin-unlock">เข้าหน้าจัดการ</button>
+        </div>
+
+        <div id="admin-panel" class="hidden">
+          <div class="page-head hero hero-admin">
+            <div class="hero-text">
+              <h1>จัดการคำขอ</h1>
+              <p id="admin-auth-badge">สำหรับฝ่ายสารสนเทศ</p>
+            </div>
+            <svg class="hero-art" viewBox="0 0 330 230" aria-hidden="true" focusable="false"><use href="#art-mascot" x="54" y="4" width="226" height="217"/><use href="#art-tick" x="244" y="96" width="82" height="82"/><g color="#fff"><use href="#art-spark" x="16" y="48" width="34" height="34"/></g></svg>
+          </div>
+          <div class="panel">
+            <div class="status-tabs" id="a-status-tabs" role="group" aria-label="กรองตามสถานะ"></div>
+            <div class="toolbar">
+              <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="a-search" aria-label="ค้นหาคำขอ" placeholder="ค้นหารหัส ชื่อผู้ขอ เบอร์โทร ชื่อรายงาน หรือรหัสโรค"></label>
+              <button type="button" class="btn btn-secondary" id="btn-admin-refresh"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>รีเฟรช</button>
+              <button type="button" class="btn btn-secondary hidden" id="btn-admin-lock">ออกจากหน้าผู้ดูแล</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>คำขอ</th><th style="width:26%">ผู้ขอและการส่งไฟล์</th><th>กำหนดส่ง</th><th>สถานะ</th><th><span class="sr-only">จัดการ</span></th></tr>
+                </thead>
+                <tbody id="admin-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="site-footer">
+        <p>ฝ่ายสารสนเทศ โรงพยาบาลนาคู จังหวัดกาฬสินธุ์ <span class="ver">เวอร์ชัน 5.0</span></p>
+        <p class="sys-line" id="api-status-badge"><span class="conn-dot" id="api-dot"></span><span id="api-status-text">กำลังตรวจสอบการเชื่อมต่อ</span></p>
+        <p class="sys-line" id="lookup-status-badge">กำลังโหลดรายการค้นหา</p>
+      </footer>
     </div><!-- /#app-shell -->
   </main>
 
   <!-- Detail Modal -->
-  <div class="modal-backdrop" id="detail-modal" role="dialog" aria-modal="true">
+  <div class="modal-backdrop" id="detail-modal" role="dialog" aria-modal="true" aria-labelledby="m-title">
     <div class="modal-box">
       <div class="modal-head">
         <div>
-          <div class="req-id-code" id="m-id">REQ-70-0001</div>
-          <h3 id="m-title" style="margin:4px 0 0;font-size:1.08rem;"></h3>
+          <div class="req-code" id="m-id"></div>
+          <h2 id="m-title"></h2>
         </div>
-        <button type="button" class="icon-btn" id="btn-close-modal" aria-label="ปิด">✕</button>
+        <button type="button" class="icon-btn" id="btn-close-modal" aria-label="ปิด"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
-      <div id="m-body"></div>
+      <div class="modal-body" id="m-body"></div>
     </div>
   </div>
 
-  <!-- Admin Status Update Modal -->
-  <div class="modal-backdrop" id="admin-modal" role="dialog" aria-modal="true">
-    <div class="modal-box" style="max-width:680px;">
+  <!-- Admin Modal -->
+  <div class="modal-backdrop" id="admin-modal" role="dialog" aria-modal="true" aria-labelledby="am-title">
+    <div class="modal-box">
       <div class="modal-head">
         <div>
-          <div class="req-id-code" id="am-id"></div>
-          <h3 id="am-title" style="margin:4px 0 0;font-size:1.02rem;"></h3>
+          <div class="req-code" id="am-id"></div>
+          <h2 id="am-title"></h2>
         </div>
-        <button type="button" class="icon-btn" id="btn-close-admin-modal" aria-label="ปิด">✕</button>
+        <button type="button" class="icon-btn" id="btn-close-admin-modal" aria-label="ปิด"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
-      <div id="am-spec-box" class="summary-box" style="margin-bottom:14px;"></div>
-      <div class="grid" style="grid-template-columns:1fr;">
-        <div class="field">
-          <label for="am-status">เปลี่ยนสถานะเป็น</label>
-          <select id="am-status">
-            <option value="pending">รอพิจารณาอนุมัติ</option>
-            <option value="approved">อนุมัติแล้ว / กำลังจัดทำข้อมูล</option>
-            <option value="need_info">ขอข้อมูลเพิ่มเติม</option>
-            <option value="completed">เสร็จเรียบร้อย (พร้อมรับไฟล์)</option>
-            <option value="rejected">ไม่อนุมัติ</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="am-note">หมายเหตุถึงผู้ขอ (แสดงบนหน้าติดตามสถานะ)</label>
-          <div class="chip-row" id="am-note-chips">
-            <button type="button" class="chip-btn" data-note="อนุมัติแล้ว อยู่ระหว่างตรวจสอบและดึงข้อมูลจาก HOSxP">อนุมัติ/กำลังทำ</button>
-            <button type="button" class="chip-btn" data-note="จัดทำรายงานเสร็จเรียบร้อยแล้ว ส่งไฟล์ให้ผู้ขอตามช่องทางที่ระบุแล้ว">เสร็จและส่งไฟล์แล้ว</button>
-            <button type="button" class="chip-btn" data-note="กรุณาติดต่อฝ่ายสารสนเทศเพื่อยืนยันขอบเขตพื้นที่/รหัสโรคเพิ่มเติม">ขอข้อมูลเพิ่ม</button>
-            <button type="button" class="chip-btn" data-note="ไม่สามารถอนุมัติได้ เนื่องจากข้อมูลอยู่นอกขอบเขตที่อนุญาตหรือข้อมูลไม่ครบถ้วน">ไม่อนุมัติ</button>
+      <div class="modal-body">
+        <div class="am-form">
+          <div class="grid">
+            <div class="field">
+              <label for="am-status">สถานะ</label>
+              <select id="am-status">
+                <option value="pending">รอพิจารณา</option>
+                <option value="approved">อนุมัติแล้ว กำลังจัดทำ</option>
+                <option value="need_info">ขอข้อมูลเพิ่ม</option>
+                <option value="completed">เสร็จแล้ว พร้อมรับไฟล์</option>
+                <option value="rejected">ไม่อนุมัติ</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="am-by">ผู้ดำเนินการ</label>
+              <input type="text" id="am-by" value="ฝ่ายสารสนเทศ รพ.นาคู">
+            </div>
           </div>
-          <textarea id="am-note" placeholder="ระบุข้อความแจ้งความคืบหน้าหรือเหตุผล"></textarea>
+          <div class="field">
+            <label for="am-note">ข้อความถึงผู้ขอ</label>
+            <textarea id="am-note" rows="3" placeholder="ผู้ขอจะเห็นข้อความนี้ในหน้าติดตามสถานะ"></textarea>
+            <div class="chips" id="am-note-chips" aria-label="ข้อความสำเร็จรูป">
+              <button type="button" class="chip" data-status="approved" data-note="อนุมัติแล้ว อยู่ระหว่างตรวจสอบและดึงข้อมูลจาก HOSxP">อนุมัติ กำลังทำ</button>
+              <button type="button" class="chip" data-status="completed" data-note="จัดทำรายงานเสร็จเรียบร้อยแล้ว ส่งไฟล์ให้ผู้ขอตามช่องทางที่ระบุแล้ว">เสร็จและส่งไฟล์แล้ว</button>
+              <button type="button" class="chip" data-status="need_info" data-note="กรุณาติดต่อฝ่ายสารสนเทศเพื่อยืนยันขอบเขตพื้นที่/รหัสโรคเพิ่มเติม">ขอข้อมูลเพิ่ม</button>
+              <button type="button" class="chip" data-status="rejected" data-note="ไม่สามารถอนุมัติได้ เนื่องจากข้อมูลอยู่นอกขอบเขตที่อนุญาตหรือข้อมูลไม่ครบถ้วน">ไม่อนุมัติ</button>
+            </div>
+          </div>
+          <div id="am-error" class="alert danger hidden" role="alert"></div>
         </div>
-        <div class="field">
-          <label for="am-by">ผู้พิจารณา / ผู้ดำเนินการ</label>
-          <input type="text" id="am-by" value="ฝ่ายสารสนเทศ รพ.นาคู">
-        </div>
+        <h3>รายละเอียดคำขอ</h3>
+        <div id="am-spec-box"></div>
       </div>
-      <div id="am-error" class="alert-box danger hidden" style="margin-top:10px;"></div>
-      <div class="btn-row">
-        <button type="button" class="btn btn-secondary" id="btn-am-retry-wh">ส่งแจ้งเตือนเข้า OpenBot ซ้ำ</button>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" id="btn-am-retry-wh">ส่งแจ้งเตือนอีกครั้ง</button>
         <button type="button" class="btn btn-primary" id="btn-am-save">บันทึกสถานะ</button>
       </div>
     </div>
   </div>
 
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <footer>
-    โรงพยาบาลนาคู จังหวัดกาฬสินธุ์ • ระบบยื่นคำขอข้อมูลและติดตามสถานะออนไลน์ (v4.1) • ยืนยันตัวตนด้วยบัญชี HOSxP • ไม่มีข้อมูลผู้ป่วยเก็บอยู่บนหน้าเว็บ
-  </footer>
-
-  <script src="config.js?v=4.1.0"></script>
-  <script src="combobox.js?v=4.1.0"></script>
-  <script src="app.js?v=4.1.0"></script>
+  <script src="config.js?v=5.0.0"></script>
+  <script src="combobox.js?v=5.0.0"></script>
+  <script src="app.js?v=5.0.0"></script>
 </body>
 </html>

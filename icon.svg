@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-  <style>.a{fill:#2f3e9e}@media(prefers-color-scheme:dark){.a{fill:#4a5bd0}}</style>
-  <path class="a" d="M24 1.5 46.5 24 24 46.5 1.5 24Z"/>
-  <path fill="none" stroke="#e6bb62" stroke-width="1.8" d="M24 8 40 24 24 40 8 24Z"/>
-  <path fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="M16 17h16M16 24h11M16 31h7M29 29l3 3 6-6.5"/>
+  <rect width="48" height="48" rx="15" fill="#2f4bff"/>
+  <path d="M9 15.500a3.500 3.500 0 013.500-3.500h7c1.300 0 2.300.6 3 1.600L24 16h11.500a3.500 3.500 0 013.500 3.500V30H9z" fill="#f0ae0c"/>
+  <rect x="14" y="9.500" width="20" height="18" rx="2.500" fill="#fff"/>
+  <path d="M7.500 23.300A3.200 3.200 0 0110.700 20h26.600a3.200 3.200 0 013.200 3.300l-1 12A3.500 3.500 0 0136 38.500H12a3.500 3.500 0 01-3.500-3.200z" fill="#ffd234"/>
+  <ellipse cx="18.500" cy="27.500" rx="1.900" ry="2.400" fill="#1b1d3a"/><ellipse cx="29.500" cy="27.500" rx="1.900" ry="2.400" fill="#1b1d3a"/>
+  <path d="M20.500 31.700c1 2.400 6 2.400 7 0" fill="none" stroke="#1b1d3a" stroke-width="2" stroke-linecap="round"/>
 </svg>
