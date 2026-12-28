@@ -1,8 +1,8 @@
 /**
- * Nakhu Hospital Data Request Portal - Google Apps Script Backend
+ * Nakhu Hospital Data Request Portal v2.0 - Google Apps Script Backend
  * Storage: Google Sheets (Requests + AuditLog)
  * Notification: OpenBot Signed Webhook (HMAC-SHA256)
- * Privacy: No HOSxP patient data is ever stored here; public list hides requester phone & email.
+ * Privacy: No HOSxP patient data is ever stored here; public endpoints hide requester phone, email, delivery_contact & approver info.
  */
 
 const CONFIG = {
@@ -19,6 +19,7 @@ function getSpreadsheet_() {
   return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
 }
 
+// Columns 1-34 preserved for v1 backward compatibility; columns 35-49 appended for v2.0
 const REQUEST_HEADERS = [
   'request_id',
   'created_at',
@@ -53,7 +54,23 @@ const REQUEST_HEADERS = [
   'approver_name',
   'approver_position',
   'pdpa_acknowledged',
-  'webhook_status'
+  'webhook_status',
+  // v2.0 appended columns (35-49)
+  'delivery_channel',
+  'delivery_contact',
+  'usage_scope',
+  'report_frequency',
+  'urgency_reason',
+  'reference_link',
+  'compare_baseline',
+  'report_category',
+  'category_details',
+  'ipd_date_basis',
+  'shift_filter',
+  'icd_exclude',
+  'sex_filter',
+  'pttype_filter',
+  'pdpa_approval_ref'
 ];
 
 const AUDIT_HEADERS = [
@@ -69,7 +86,7 @@ const AUDIT_HEADERS = [
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('ระบบขอข้อมูล รพ.นาคู')
-    .addItem('1. ตั้งค่าโครงสร้างชีต (Setup Sheets)', 'setupSheets')
+    .addItem('1. ตั้งค่า / อัปเดตโครงสร้างชีต (Setup Sheets v2)', 'setupSheets')
     .addSeparator()
     .addItem('2. ตั้งค่า OpenBot Webhook Secret', 'promptWebhookSecret')
     .addItem('3. ตั้งค่า Admin PIN (สำหรับหน้าเว็บผู้ดูแล)', 'promptAdminPin')
@@ -96,8 +113,11 @@ function setupSheets() {
     7: 170, 8: 160, 9: 210, 10: 120, 11: 190, 12: 260,
     13: 220, 14: 115, 15: 130, 16: 135, 17: 120, 18: 110,
     19: 110, 20: 170, 21: 160, 22: 210, 23: 160, 24: 150,
-    25: 160, 26: 140, 27: 130, 28: 130, 29: 240, 30: 250,
-    31: 160, 32: 160, 33: 110, 34: 150
+    25: 160, 26: 140, 27: 140, 28: 140, 29: 240, 30: 250,
+    31: 160, 32: 160, 33: 110, 34: 150,
+    35: 140, 36: 180, 37: 175, 38: 140, 39: 200, 40: 200,
+    41: 170, 42: 130, 43: 260, 44: 170, 45: 160, 46: 150,
+    47: 115, 48: 165, 49: 200
   };
   Object.keys(widths).forEach(function (col) {
     reqSheet.setColumnWidth(Number(col), widths[col]);
@@ -133,18 +153,14 @@ function setupSheets() {
     props.setProperty('OPENBOT_WEBHOOK_URL', CONFIG.DEFAULT_WEBHOOK_URL);
   }
 
-  // Install spreadsheet onOpen trigger so standalone project also shows custom menu in Sheets
   try {
     const triggers = ScriptApp.getProjectTriggers();
     const hasOpen = triggers.some(function (t) { return t.getHandlerFunction() === 'onOpen'; });
     if (!hasOpen) {
       ScriptApp.newTrigger('onOpen').forSpreadsheet(ss).onOpen().create();
     }
-  } catch (e) {
-    // Ignore if trigger permission not granted or already bound
-  }
+  } catch (e) {}
 
-  // Delete empty default Sheet1 / ชีต1 if still unused
   ss.getSheets().forEach(function (sh) {
     const name = sh.getName();
     if ((name === 'Sheet1' || name === 'ชีต1') && sh.getLastRow() === 0 && ss.getSheets().length > 2) {
@@ -153,11 +169,9 @@ function setupSheets() {
   });
 
   try {
-    SpreadsheetApp.getUi().alert('ตั้งค่าโครงสร้างชีต Requests และ AuditLog เรียบร้อยแล้วครับ');
-  } catch (e) {
-    // Running outside UI context (e.g. from editor)
-  }
-  return { ok: true };
+    SpreadsheetApp.getUi().alert('อัปเดตโครงสร้างชีต Requests (v2.0 - 49 คอลัมน์) และ AuditLog เรียบร้อยแล้วครับ');
+  } catch (e) {}
+  return { ok: true, columns: REQUEST_HEADERS.length };
 }
 
 function getOrCreateSheet_(ss, name, headers) {
@@ -165,10 +179,24 @@ function getOrCreateSheet_(ss, name, headers) {
   if (!sheet) {
     sheet = ss.insertSheet(name);
   }
+  ensureHeaders_(sheet, headers);
+  return sheet;
+}
+
+function ensureHeaders_(sheet, headers) {
   if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.getRange(1, 1, 1, headers.length).setBackground('#2f3e9e').setFontColor('#ffffff').setFontWeight('bold').setWrap(true);
+    return;
   }
-  return sheet;
+  const currentCols = sheet.getLastColumn();
+  if (currentCols < headers.length) {
+    const missingCount = headers.length - currentCols;
+    const missingHeaders = headers.slice(currentCols);
+    const rng = sheet.getRange(1, currentCols + 1, 1, missingCount);
+    rng.setValues([missingHeaders]);
+    rng.setBackground('#2f3e9e').setFontColor('#ffffff').setFontWeight('bold').setWrap(true);
+  }
 }
 
 function promptWebhookSecret() {
@@ -221,7 +249,7 @@ function showSystemStatus() {
   const count = reqSheet ? Math.max(0, reqSheet.getLastRow() - 1) : 0;
 
   ui.alert(
-    'สถานะระบบขอข้อมูล รพ.นาคู\n\n' +
+    'สถานะระบบขอข้อมูล รพ.นาคู (v2.0)\n\n' +
     '• จำนวนคำขอในระบบ: ' + count + ' รายการ\n' +
     '• Webhook URL: ' + url + '\n' +
     '• Webhook Secret: ' + (hasSecret ? 'ตั้งค่าแล้ว (พร้อมส่งแจ้งเตือน)' : 'ยังไม่ตั้งค่า (กดเมนูข้อ 2)') + '\n' +
@@ -240,27 +268,42 @@ function testWebhookFromMenu() {
     department: 'กลุ่มงานประกันสุขภาพ ยุทธศาสตร์ และสารสนเทศทางการแพทย์',
     phone: '-',
     email: '-',
-    report_title: '[TEST] ทดสอบการแจ้งเตือนจากระบบเว็บขอข้อมูล รพ.นาคู',
+    delivery_channel: 'ส่งทาง LINE',
+    delivery_contact: '-',
+    report_title: '[TEST] ทดสอบการแจ้งเตือนจากระบบเว็บขอข้อมูล รพ.นาคู (v2.0)',
     purpose: 'ทดสอบการส่ง Webhook ที่ลงนาม HMAC-SHA256 เข้า OpenBot',
+    usage_scope: 'ใช้ภายในโรงพยาบาลนาคู',
+    report_frequency: 'ขอครั้งเดียว (One-time)',
     deadline: Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy-MM-dd'),
+    urgency_reason: '',
     file_format: 'Microsoft Excel (.xlsx)',
+    reference_link: '',
+    compare_baseline: 'ไม่ได้เทียบกับระบบอื่น',
+    report_category: 'disease_stats',
+    category_details: '',
     output_mode: 'summary_only',
     date_preset: 'ทดสอบ',
     date_start: '',
     date_end: '',
     service_points: 'ทดสอบระบบ',
+    ipd_date_basis: '',
+    shift_filter: 'ทุกช่วงเวลา (24 ชม.)',
     counting_unit: 'ทดสอบระบบ',
     area_scope: 'ทดสอบระบบ',
     area_detail: '',
     icd_mode: 'ALL',
     icd_codes: 'ALL',
     icd_match_type: '',
+    icd_exclude: '',
+    sex_filter: 'ทุกเพศ',
     age_filter: 'ทุกช่วงอายุ',
+    pttype_filter: 'ทุกสิทธิการรักษา',
     vital_status_filter: 'ทั้งหมด',
     dimensions_or_columns: '',
     extra_conditions: 'ข้อความทดสอบจากเมนู Google Sheets ไม่ต้องดึงข้อมูลจาก HOSxP',
     approver_name: '-',
     approver_position: '-',
+    pdpa_approval_ref: '',
     pdpa_acknowledged: 'true'
   };
   const result = sendOpenBotWebhook_(sample);
@@ -279,7 +322,7 @@ function doGet(e) {
       return jsonOut_({
         ok: true,
         service: 'nakhu-data-request',
-        version: '1.0.0',
+        version: '2.0.0',
         webhook_configured: Boolean((props.getProperty('OPENBOT_WEBHOOK_SECRET') || '').trim()),
         admin_pin_configured: Boolean((props.getProperty('ADMIN_PIN_HASH') || '').trim()),
         server_time: formatThaiIso_(new Date())
@@ -294,7 +337,7 @@ function doGet(e) {
       const limit = Math.min(Math.max(parseInt(params.limit || '150', 10) || 150, 1), 500);
 
       const stats = computeStats_(all);
-      let items = all.slice().reverse(); // newest first
+      let items = all.slice().reverse();
       if (statusFilter && statusFilter !== 'all') {
         items = items.filter(function (r) { return r.status === statusFilter; });
       }
@@ -307,7 +350,8 @@ function doGet(e) {
             String(r.request_id || '').toLowerCase().indexOf(q) !== -1 ||
             String(r.report_title || '').toLowerCase().indexOf(q) !== -1 ||
             String(r.department || '').toLowerCase().indexOf(q) !== -1 ||
-            String(r.requester_name || '').toLowerCase().indexOf(q) !== -1
+            String(r.requester_name || '').toLowerCase().indexOf(q) !== -1 ||
+            String(r.report_category || '').toLowerCase().indexOf(q) !== -1
           );
         });
       }
@@ -450,7 +494,7 @@ function handleCreateRequest_(body) {
       requester_position: cleanStr_(body.requester_position, 160),
       department: cleanStr_(body.department, 200),
       phone: cleanStr_(body.phone, 60),
-      email: cleanStr_(body.email, 160),
+      email: cleanStr_(body.email, 200),
       report_title: cleanStr_(body.report_title, 300),
       purpose: cleanStr_(body.purpose, 1000),
       deadline: cleanStr_(body.deadline, 30),
@@ -459,21 +503,37 @@ function handleCreateRequest_(body) {
       date_preset: cleanStr_(body.date_preset, 80),
       date_start: cleanStr_(body.date_start, 30),
       date_end: cleanStr_(body.date_end, 30),
-      service_points: listToText_(body.service_points, 300),
+      service_points: listToText_(body.service_points, 350),
       counting_unit: cleanStr_(body.counting_unit, 160),
       area_scope: cleanStr_(body.area_scope, 200),
       area_detail: cleanStr_(body.area_detail, 300),
       icd_mode: cleanStr_(body.icd_mode, 120),
       icd_codes: cleanStr_(body.icd_codes || 'ALL', 400),
       icd_match_type: cleanStr_(body.icd_match_type, 120),
-      age_filter: cleanStr_(body.age_filter || 'ทุกช่วงอายุ', 120),
-      vital_status_filter: cleanStr_(body.vital_status_filter || 'ทั้งหมด', 80),
-      dimensions_or_columns: listToText_(body.dimensions_or_columns, 600),
+      age_filter: cleanStr_(body.age_filter || 'ทุกช่วงอายุ', 140),
+      vital_status_filter: cleanStr_(body.vital_status_filter || 'ทั้งหมด', 100),
+      dimensions_or_columns: listToText_(body.dimensions_or_columns, 700),
       extra_conditions: cleanStr_(body.extra_conditions, 2000),
       approver_name: cleanStr_(body.approver_name, 160),
       approver_position: cleanStr_(body.approver_position, 160),
       pdpa_acknowledged: (body.pdpa_acknowledged === true || String(body.pdpa_acknowledged) === 'true') ? 'true' : 'false',
-      webhook_status: 'pending'
+      webhook_status: 'pending',
+      // v2.0 fields
+      delivery_channel: cleanStr_(body.delivery_channel, 80),
+      delivery_contact: cleanStr_(body.delivery_contact, 220),
+      usage_scope: cleanStr_(body.usage_scope, 160),
+      report_frequency: cleanStr_(body.report_frequency || 'ขอครั้งเดียว (One-time)', 80),
+      urgency_reason: cleanStr_(body.urgency_reason, 400),
+      reference_link: cleanStr_(body.reference_link, 400),
+      compare_baseline: cleanStr_(body.compare_baseline, 160),
+      report_category: cleanStr_(body.report_category || 'disease_stats', 60),
+      category_details: cleanStr_(body.category_details, 600),
+      ipd_date_basis: cleanStr_(body.ipd_date_basis, 120),
+      shift_filter: cleanStr_(body.shift_filter || 'ทุกช่วงเวลา (24 ชม.)', 140),
+      icd_exclude: cleanStr_(body.icd_exclude, 300),
+      sex_filter: cleanStr_(body.sex_filter || 'ทุกเพศ', 60),
+      pttype_filter: cleanStr_(body.pttype_filter || 'ทุกสิทธิการรักษา', 140),
+      pdpa_approval_ref: cleanStr_(body.pdpa_approval_ref, 240)
     };
 
     const row = REQUEST_HEADERS.map(function (h) { return record[h]; });
@@ -483,6 +543,10 @@ function handleCreateRequest_(body) {
     // Prevent Google Sheets from mangling phone numbers as numbers
     const phoneCol = REQUEST_HEADERS.indexOf('phone') + 1;
     reqSheet.getRange(rowIdx, phoneCol).setNumberFormat('@').setValue(record.phone);
+    const contactCol = REQUEST_HEADERS.indexOf('delivery_contact') + 1;
+    if (record.delivery_contact) {
+      reqSheet.getRange(rowIdx, contactCol).setNumberFormat('@').setValue(record.delivery_contact);
+    }
 
     auditSheet.appendRow([
       nowStr,
@@ -491,7 +555,7 @@ function handleCreateRequest_(body) {
       '',
       'pending',
       record.requester_name,
-      'ยื่นคำขอใหม่ผ่านหน้าเว็บ'
+      'ยื่นคำขอใหม่ผ่านหน้าเว็บ (v2.0)'
     ]);
 
     // Send signed webhook to OpenBot
@@ -554,7 +618,8 @@ function handleUpdateStatus_(body) {
     const lastRow = reqSheet.getLastRow();
     if (lastRow < 2) return { ok: false, error: 'ไม่พบคำขอในระบบ' };
 
-    const values = reqSheet.getRange(2, 1, lastRow - 1, REQUEST_HEADERS.length).getValues();
+    const colCount = Math.min(reqSheet.getLastColumn(), REQUEST_HEADERS.length);
+    const values = reqSheet.getRange(2, 1, lastRow - 1, colCount).getValues();
     let targetRowIdx = -1;
     let currentObj = null;
 
@@ -616,7 +681,8 @@ function handleRetryWebhook_(body) {
   const lastRow = reqSheet.getLastRow();
   if (lastRow < 2) return { ok: false, error: 'ไม่พบคำขอในระบบ' };
 
-  const values = reqSheet.getRange(2, 1, lastRow - 1, REQUEST_HEADERS.length).getValues();
+  const colCount = Math.min(reqSheet.getLastColumn(), REQUEST_HEADERS.length);
+  const values = reqSheet.getRange(2, 1, lastRow - 1, colCount).getValues();
   for (var i = 0; i < values.length; i++) {
     if (String(values[i][0] || '').trim().toUpperCase() === requestId) {
       const obj = rowToObject_(values[i]);
@@ -755,7 +821,8 @@ function readAllRequests_() {
   const ss = getSpreadsheet_();
   const sheet = ss.getSheetByName(CONFIG.REQUESTS_SHEET);
   if (!sheet || sheet.getLastRow() < 2) return [];
-  const values = sheet.getRange(2, 1, sheet.getLastRow() - 1, REQUEST_HEADERS.length).getValues();
+  const colCount = Math.min(sheet.getLastColumn(), REQUEST_HEADERS.length);
+  const values = sheet.getRange(2, 1, sheet.getLastRow() - 1, colCount).getValues();
   const list = [];
   for (var i = 0; i < values.length; i++) {
     if (!String(values[i][0] || '').trim()) continue;
@@ -794,7 +861,7 @@ function rowToObject_(row) {
   const obj = {};
   for (var i = 0; i < REQUEST_HEADERS.length; i++) {
     const key = REQUEST_HEADERS[i];
-    const val = row[i];
+    const val = i < row.length ? row[i] : '';
     if (key === 'created_at' || key === 'updated_at') {
       obj[key] = formatCellDate_(val);
     } else if (key === 'deadline' || key === 'date_start' || key === 'date_end') {
@@ -807,7 +874,7 @@ function rowToObject_(row) {
 }
 
 function sanitizePublic_(r) {
-  // Never expose requester phone, email, or raw approver personal details on public tracking endpoints
+  // Never expose requester phone, email, delivery_contact, full name, approver or PDPA memo details on public endpoints
   return {
     request_id: r.request_id,
     created_at: r.created_at,
@@ -818,17 +885,26 @@ function sanitizePublic_(r) {
     requester_display: maskName_(r.requester_name),
     department: r.department,
     report_title: r.report_title,
+    report_category: r.report_category,
+    category_details: r.category_details,
+    report_frequency: r.report_frequency,
+    usage_scope: r.usage_scope,
     deadline: r.deadline,
     file_format: r.file_format,
     output_mode: r.output_mode,
     date_preset: r.date_preset,
     date_start: r.date_start,
     date_end: r.date_end,
+    ipd_date_basis: r.ipd_date_basis,
     service_points: r.service_points,
+    shift_filter: r.shift_filter,
     counting_unit: r.counting_unit,
     area_scope: r.area_scope,
     icd_mode: r.icd_mode,
-    icd_codes: r.icd_codes
+    icd_codes: r.icd_codes,
+    icd_exclude: r.icd_exclude,
+    sex_filter: r.sex_filter,
+    pttype_filter: r.pttype_filter
   };
 }
 
