@@ -6,7 +6,7 @@
   <title>ระบบคำขอข้อมูลและรายงาน | โรงพยาบาลนาคู จังหวัดกาฬสินธุ์</title>
   <meta name="description" content="ระบบยื่นคำขอข้อมูลและติดตามสถานะรายงานสารสนเทศทางการแพทย์ โรงพยาบาลนาคู จังหวัดกาฬสินธุ์">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=3.0.1">
+  <link rel="stylesheet" href="styles.css?v=4.0.0">
 </head>
 <body>
   <div class="silk-bar"></div>
@@ -22,17 +22,72 @@
       </a>
 
       <div class="top-actions">
-        <nav class="nav-tabs" aria-label="เมนูหลัก">
+        <nav class="nav-tabs hidden" id="main-nav-tabs" aria-label="เมนูหลัก">
           <button type="button" class="nav-tab active" data-tab="request" id="tab-btn-request">ยื่นคำขอใหม่</button>
           <button type="button" class="nav-tab" data-tab="track" id="tab-btn-track">ติดตามสถานะ</button>
           <button type="button" class="nav-tab" data-tab="admin" id="tab-btn-admin">ผู้ดูแล</button>
         </nav>
+        <div class="user-pill hidden" id="user-menu">
+          <span class="user-pill-name" id="top-user-name">-</span>
+          <button type="button" class="btn-logout" id="btn-logout" title="ออกจากระบบ">ออกจากระบบ</button>
+        </div>
         <button type="button" class="icon-btn" id="theme-toggle" title="สลับธีมสว่าง/มืด" aria-label="สลับธีม">🌙</button>
       </div>
     </div>
   </header>
 
   <main class="container">
+    <!-- ==================== AUTH GATE: MANDATORY HOSxP LOGIN ==================== -->
+    <section id="auth-gate" class="auth-gate">
+      <div class="card auth-card">
+        <div class="auth-head">
+          <img class="auth-logo" src="icon.svg" alt="ตรา รพ.นาคู">
+          <h1>เข้าสู่ระบบคำขอข้อมูล รพ.นาคู</h1>
+          <p>กรุณาลงชื่อเข้าใช้ด้วย <strong>Username</strong> และ <strong>Password</strong> เดียวกับระบบ <strong>HOSxP</strong> ของโรงพยาบาลนาคู</p>
+          <div class="auth-status-row">
+            <span class="pill-badge" id="login-api-badge"><span class="conn-dot" id="login-api-dot"></span> <span id="login-api-text">กำลังตรวจการเชื่อมต่อระบบล็อกอิน...</span></span>
+          </div>
+        </div>
+
+        <div id="auth-checking-box" class="alert-box info hidden" style="margin-bottom:14px;">
+          <div>กำลังตรวจสอบสิทธิ์การเข้าใช้งาน HOSxP ของคุณ...</div>
+        </div>
+
+        <form id="login-form" novalidate>
+          <div class="field" style="margin-bottom:14px;">
+            <label for="login-username">ชื่อผู้ใช้ HOSxP (Username) <span class="req">*</span></label>
+            <input type="text" id="login-username" name="username" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="กรอก Username ที่ใช้เข้าโปรแกรม HOSxP">
+          </div>
+
+          <div class="field" style="margin-bottom:14px;">
+            <label for="login-password">รหัสผ่าน HOSxP (Password) <span class="req">*</span></label>
+            <div class="pw-wrap">
+              <input type="password" id="login-password" name="password" required autocomplete="current-password" placeholder="กรอกรหัสผ่าน HOSxP ของคุณ">
+              <button type="button" class="pw-toggle" id="btn-toggle-pw" aria-label="แสดงหรือซ่อนรหัสผ่าน" title="แสดง/ซ่อนรหัสผ่าน">👁️</button>
+            </div>
+          </div>
+
+          <label class="remember-row">
+            <input type="checkbox" id="login-remember">
+            <span>จำการเข้าสู่ระบบบนเครื่องนี้ไว้ 12 ชั่วโมง <small>(แนะนำไม่ติ๊กหากใช้คอมพิวเตอร์ส่วนกลางในห้องตรวจ/วอร์ด)</small></span>
+          </label>
+
+          <div id="login-error" class="alert-box danger hidden" style="margin-top:12px;"></div>
+
+          <button type="submit" class="btn btn-primary auth-submit-btn" id="btn-login-submit">
+            เข้าสู่ระบบด้วยบัญชี HOSxP
+          </button>
+        </form>
+
+        <div class="auth-foot">
+          <div>🔒 ยืนยันตัวตนด้วยบัญชี HOSxP • เข้ารหัสความปลอดภัย 2 ชั้น • ไม่เก็บรหัสผ่านจริงและไม่ต้องใช้รหัสกลาง รพ.</div>
+          <div style="margin-top:4px;">หากเพิ่งเปลี่ยนรหัสผ่าน HOSxP ใหม่แล้วยังเข้าไม่ได้ กรุณาแจ้งฝ่ายสารสนเทศเพื่อซิงก์บัญชีล่าสุด</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== AUTHENTICATED APP SHELL ==================== -->
+    <div id="app-shell" class="hidden">
     <section class="hero">
       <div>
         <h1>ใบคำขอข้อมูลและรายงานทางการแพทย์</h1>
@@ -40,8 +95,8 @@
         <div class="hero-badges">
           <span class="pill-badge" id="api-status-badge"><span class="conn-dot" id="api-dot"></span> <span id="api-status-text">กำลังตรวจการเชื่อมต่อ...</span></span>
           <span class="pill-badge teal" id="lookup-status-badge">กำลังโหลดฐานค้นหา HOSxP...</span>
+          <span class="pill-badge teal">🔐 ยืนยันตัวตนด้วยบัญชี HOSxP แล้ว</span>
           <span class="pill-badge gold">ไม่เปิดเผยข้อมูลผู้ป่วยบนหน้าเว็บ (PDPA)</span>
-          <span class="pill-badge">กรอกได้เลย ไม่ต้องลงชื่อเข้าใช้</span>
         </div>
       </div>
     </section>
@@ -86,40 +141,25 @@
             </div>
           </div>
 
-          <!-- Auto-remembered local requester profile quick-fill -->
-          <div id="saved-profile-bar" class="saved-profile-bar hidden">
-            <div>✨ <strong>พบข้อมูลผู้ขอที่เคยกรอกบนเครื่องนี้:</strong> <span id="saved-profile-preview"></span></div>
-            <div style="display:flex;gap:6px;">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-apply-saved-profile">เติมข้อมูลเดิมอัตโนมัติ</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-saved-profile">ลบความจำเครื่อง</button>
-            </div>
-          </div>
-
-          <!-- Hospital Staff Directory Unlock Bar (Passcode-protected via private Google Sheets) -->
-          <div id="staff-bar" class="staff-bar">
+          <!-- Logged-in HOSxP Staff Identity Banner -->
+          <div id="logged-in-banner" class="staff-bar unlocked">
             <div class="staff-bar-info">
-              <div class="staff-bar-icon" id="staff-bar-icon">🔐</div>
+              <div class="staff-bar-icon">🪪</div>
               <div>
-                <div class="staff-bar-title" id="staff-bar-title">สมุดรายชื่อเจ้าหน้าที่ รพ.นาคู (ค้นหาชื่อ เติมตำแหน่ง-หน่วยงาน-เบอร์อัตโนมัติ)</div>
-                <div class="staff-bar-sub" id="staff-bar-sub">ใส่รหัสกลาง รพ. ครั้งเดียวเพื่อปลดล็อกช่องค้นหาชื่อผู้ขอและผู้อนุมัติ (หรือพิมพ์กรอกเองด้านล่างได้ทันที)</div>
+                <div class="staff-bar-title" id="logged-in-title">เข้าสู่ระบบด้วยบัญชี HOSxP แล้ว</div>
+                <div class="staff-bar-sub" id="logged-in-sub">เติมข้อมูลผู้ขอและปลดล็อกสมุดรายชื่อเจ้าหน้าที่ รพ.นาคู อัตโนมัติแล้ว</div>
               </div>
             </div>
-            <div class="staff-bar-controls" id="staff-locked-controls">
-              <input type="password" id="f-staff-passcode" placeholder="กรอกรหัสกลาง รพ." autocomplete="off">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-staff-unlock">ปลดล็อกรายชื่อ</button>
+            <div class="staff-bar-controls">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-fill-my-profile">ใช้ข้อมูลของฉัน</button>
             </div>
-            <div class="staff-bar-controls hidden" id="staff-unlocked-controls">
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-staff-refresh">รีเฟรชรายชื่อ</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-staff-lock">ล็อกออก</button>
-            </div>
-            <div id="staff-bar-error" class="alert-box danger hidden" style="width:100%;padding:8px 12px;font-size:0.8rem;"></div>
           </div>
 
           <div class="grid">
             <div class="field">
               <label for="f-name">ชื่อ-สกุลผู้ขอ <span class="req">*</span></label>
-              <input type="text" id="f-name" required placeholder="พิมพ์ชื่อ-สกุลเพื่อค้นหา หรือพิมพ์เอง (เช่น นางสร้อยศรี วรสาร)">
-              <div class="hint" id="name-hint">ปลดล็อกรหัสกลาง รพ. ด้านบนเพื่อค้นจากสมุดรายชื่อ รพ.นาคู หรือพิมพ์เองได้ทันที</div>
+              <input type="text" id="f-name" required placeholder="พิมพ์ชื่อ-สกุลเพื่อค้นหา หรือกด ▾ เลือกจากสมุดรายชื่อ รพ.นาคู">
+              <div class="hint ok" id="name-hint">✓ เติมจากบัญชี HOSxP ของคุณอัตโนมัติ (พิมพ์ค้นหาหรือกด ▾ หากยื่นคำขอแทนเพื่อนร่วมงาน)</div>
             </div>
             <div class="field">
               <label for="f-position">ตำแหน่ง <span class="req">*</span></label>
@@ -724,7 +764,7 @@
           <div class="grid" style="margin-top:16px;">
             <div class="field">
               <label for="f-approver-name">ชื่อหัวหน้าหน่วยงาน / ผู้อนุมัติ <span class="req hidden" id="req-approver-1">*</span> <span class="opt-tag" id="opt-approver-1">(ไม่บังคับสำหรับยอดสรุป)</span></label>
-              <input type="text" id="f-approver-name" placeholder="พิมพ์ค้นหาชื่อหัวหน้า (หลังปลดล็อกรหัส รพ.) หรือพิมพ์ระบุเอง">
+              <input type="text" id="f-approver-name" placeholder="พิมพ์ค้นหาชื่อหัวหน้าจากสมุดรายชื่อ รพ.นาคู หรือกด ▾">
             </div>
             <div class="field">
               <label for="f-approver-pos">ตำแหน่งผู้อนุมัติ <span class="req hidden" id="req-approver-2">*</span> <span class="opt-tag" id="opt-approver-2">(ไม่บังคับสำหรับยอดสรุป)</span></label>
@@ -854,6 +894,7 @@
         </div>
       </div>
     </section>
+    </div><!-- /#app-shell -->
   </main>
 
   <!-- Detail Modal -->
@@ -918,11 +959,11 @@
   <div class="toast" id="toast"></div>
 
   <footer>
-    โรงพยาบาลนาคู จังหวัดกาฬสินธุ์ • ระบบยื่นคำขอข้อมูลและติดตามสถานะออนไลน์ (v3.0) • ค้นหาข้อมูลอ้างอิงจาก HOSxP ในตัว • ไม่มีข้อมูลผู้ป่วยเก็บอยู่บนหน้าเว็บ
+    โรงพยาบาลนาคู จังหวัดกาฬสินธุ์ • ระบบยื่นคำขอข้อมูลและติดตามสถานะออนไลน์ (v4.0) • ยืนยันตัวตนด้วยบัญชี HOSxP • ไม่มีข้อมูลผู้ป่วยเก็บอยู่บนหน้าเว็บ
   </footer>
 
-  <script src="config.js?v=3.0.1"></script>
-  <script src="combobox.js?v=3.0.1"></script>
-  <script src="app.js?v=3.0.1"></script>
+  <script src="config.js?v=4.0.0"></script>
+  <script src="combobox.js?v=4.0.0"></script>
+  <script src="app.js?v=4.0.0"></script>
 </body>
 </html>

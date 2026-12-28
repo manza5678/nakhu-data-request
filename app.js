@@ -1,4 +1,4 @@
-/* Nakhu Hospital Data Request Portal v3.0 - Frontend Logic + HOSxP Searchable Lookups */
+/* Nakhu Hospital Data Request Portal v4.0 - Mandatory HOSxP Login + Searchable Lookups */
 (function () {
   'use strict';
 
@@ -22,15 +22,18 @@
   const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
   const RECENT_KEY = 'nakhu_recent_request_ids_v1';
   const THEME_KEY = 'nakhu_theme_v1';
-  const PROFILE_KEY = 'nakhu_requester_profile_v1';
-  const STAFF_PASSCODE_KEY = 'nakhu_staff_passcode_v1';
+  const RECENT_PHONES_KEY = 'nakhu_recent_phones_v4';
+  const SESSION_KEY = 'nakhu_hosxp_session_v4';
 
   let cachedPublicItems = [];
   let cachedAdminItems = [];
   let currentAdminPin = sessionStorage.getItem('nakhu_admin_pin') || '';
-  let currentStaffPasscode = localStorage.getItem(STAFF_PASSCODE_KEY) || '';
+  let currentSessionToken = '';
+  let currentUser = null;
+  let pendingTrackId = '';
   let staffDirectory = [];
   let lookupsData = null;
+  let lookupsLoaded = false;
   let activeAdminReqId = '';
   let lastReceiptId = '';
 
@@ -124,6 +127,7 @@
   }
 
   window.switchTab = function switchTab(tab) {
+    if (!currentSessionToken) return;
     ['request', 'track', 'admin'].forEach((t) => {
       $('view-' + t).classList.toggle('active', t === tab);
       $('tab-btn-' + t).classList.toggle('active', t === tab);
@@ -160,26 +164,42 @@
   async function checkBackendStatus() {
     const dot = $('api-dot');
     const text = $('api-status-text');
+    const lDot = $('login-api-dot');
+    const lText = $('login-api-text');
     if (!API_URL) {
       $('api-missing-alert').classList.remove('hidden');
-      dot.className = 'conn-dot warn';
-      text.textContent = 'รอเชื่อม URL หลังบ้าน';
+      if (dot) dot.className = 'conn-dot warn';
+      if (text) text.textContent = 'รอเชื่อม URL หลังบ้าน';
+      if (lDot) lDot.className = 'conn-dot warn';
+      if (lText) lText.textContent = 'ยังไม่ได้เชื่อม URL หลังบ้าน';
       return;
     }
     try {
       const data = await apiGet({ action: 'ping' });
       if (data && data.ok) {
-        dot.className = 'conn-dot online';
-        text.textContent = data.webhook_configured
-          ? 'ระบบออนไลน์ พร้อมแจ้งเตือนทันที'
-          : 'ระบบออนไลน์ (พร้อมรับคำขอ)';
+        if (dot) dot.className = 'conn-dot online';
+        if (text) {
+          text.textContent = data.webhook_configured
+            ? 'ระบบออนไลน์ พร้อมแจ้งเตือนทันที'
+            : 'ระบบออนไลน์ (พร้อมรับคำขอ)';
+        }
+        if (lDot) lDot.className = data.auth_configured ? 'conn-dot online' : 'conn-dot warn';
+        if (lText) {
+          lText.textContent = data.auth_configured
+            ? 'ระบบล็อกอิน HOSxP พร้อมใช้งาน'
+            : 'กำลังรอฝ่ายสารสนเทศซิงก์บัญชี HOSxP';
+        }
       } else {
-        dot.className = 'conn-dot warn';
-        text.textContent = 'เชื่อมต่อไม่สมบูรณ์';
+        if (dot) dot.className = 'conn-dot warn';
+        if (text) text.textContent = 'เชื่อมต่อไม่สมบูรณ์';
+        if (lDot) lDot.className = 'conn-dot warn';
+        if (lText) lText.textContent = 'เชื่อมต่อหลังบ้านไม่สมบูรณ์';
       }
     } catch (e) {
-      dot.className = 'conn-dot warn';
-      text.textContent = 'ไม่สามารถเช็กสถานะหลังบ้าน';
+      if (dot) dot.className = 'conn-dot warn';
+      if (text) text.textContent = 'ไม่สามารถเช็กสถานะหลังบ้าน';
+      if (lDot) lDot.className = 'conn-dot warn';
+      if (lText) lText.textContent = 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ล็อกอิน';
     }
   }
 
@@ -212,8 +232,8 @@
 
     cb.name = new window.NakhuCombobox($('f-name'), {
       mode: 'single',
-      footerHint: 'ใส่รหัสกลาง รพ. ด้านบนเพื่อค้นหารายชื่อเจ้าหน้าที่ รพ.นาคู หรือพิมพ์ชื่อเองได้ทันที',
-      onSelect: (it) => applyStaffMemberToRequester(it.raw),
+      footerHint: 'เลือกชื่อจากสมุดรายชื่อเจ้าหน้าที่ รพ.นาคู เพื่อเติมตำแหน่ง หน่วยงาน และเบอร์โทรอัตโนมัติ',
+      onSelect: (it) => applyStaffMemberToRequester(it.raw, false),
       onChange: () => updateLiveSummary()
     });
 
@@ -283,7 +303,7 @@
 
     cb.approverName = new window.NakhuCombobox($('f-approver-name'), {
       mode: 'single',
-      footerHint: 'ใส่รหัสกลาง รพ. ด้านบนเพื่อค้นชื่อหัวหน้า หรือพิมพ์ชื่อเองได้',
+      footerHint: 'พิมพ์ค้นหาชื่อหัวหน้าจากสมุดรายชื่อ รพ.นาคู เพื่อเติมตำแหน่งผู้อนุมัติอัตโนมัติ',
       onSelect: (it) => {
         if (it && it.raw && it.raw.position && cb.approverPos) {
           cb.approverPos.setValue(it.raw.position);
@@ -299,17 +319,20 @@
     });
   }
 
-  function applyStaffMemberToRequester(st) {
+  function applyStaffMemberToRequester(st, silent) {
     if (!st) return;
+    if (st.full_name && cb.name) cb.name.setValue(st.full_name, true);
     if (st.position && cb.position) cb.position.setValue(st.position, true);
     if (st.department && cb.dept) cb.dept.setValue(st.department, true);
     const phoneHint = $('phone-hint');
     if (st.phone) {
       if (cb.phone) cb.phone.setValue(st.phone, true);
       else $('f-phone').value = st.phone;
-      phoneHint.className = 'hint ok';
-      phoneHint.textContent = '✓ เติมเบอร์โทรจากสมุดรายชื่อ รพ.นาคู ให้อัตโนมัติแล้ว';
-    } else {
+      if (phoneHint) {
+        phoneHint.className = 'hint ok';
+        phoneHint.textContent = '✓ เติมเบอร์โทรจากสมุดรายชื่อ รพ.นาคู ให้อัตโนมัติแล้ว';
+      }
+    } else if (phoneHint) {
       phoneHint.className = 'hint';
       phoneHint.textContent = 'ยังไม่มีเบอร์ในสมุดรายชื่อ — กรอกครั้งนี้ระบบจะบันทึกไว้ให้เติมอัตโนมัติในรอบถัดไป';
     }
@@ -321,7 +344,7 @@
       $('f-delivery-contact').value = st.delivery_contact;
     }
     updateLiveSummary();
-    toast('เติมข้อมูลของ ' + st.full_name + ' เรียบร้อย');
+    if (!silent) toast('เติมข้อมูลของ ' + st.full_name + ' เรียบร้อย');
   }
 
   function updateClinicalComboboxItems() {
@@ -364,12 +387,14 @@
   }
 
   async function loadHosxpLookups() {
+    if (lookupsLoaded) return;
     const badge = $('lookup-status-badge');
     try {
       const res = await fetch('data/lookups.json', { cache: 'default' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       lookupsData = data;
+      lookupsLoaded = true;
 
       if (cb.position) {
         cb.position.setItems((data.positions || []).map((p) => ({
@@ -489,7 +514,7 @@
     }
   }
 
-  /* ==================== STAFF DIRECTORY PASSCODE UNLOCK ==================== */
+  /* ==================== MANDATORY HOSxP LOGIN & SESSION ==================== */
   function setStaffDirectoryItems(items) {
     staffDirectory = items || [];
     const mapped = staffDirectory.map((s) => ({
@@ -502,159 +527,218 @@
     }));
     if (cb.name) {
       cb.name.setItems(mapped);
-      cb.name.setFooterHint(mapped.length
-        ? 'เลือกชื่อเพื่อเติมตำแหน่ง หน่วยงาน และเบอร์โทรอัตโนมัติ (หรือพิมพ์ชื่อเองได้)'
-        : 'ใส่รหัสกลาง รพ. ด้านบนเพื่อค้นหารายชื่อเจ้าหน้าที่ รพ.นาคู');
+      cb.name.setFooterHint('เลือกชื่อจากสมุดรายชื่อ รพ.นาคู เพื่อเติมตำแหน่ง หน่วยงาน และเบอร์โทรอัตโนมัติ');
     }
     if (cb.approverName) {
       cb.approverName.setItems(mapped);
-      cb.approverName.setFooterHint(mapped.length
-        ? 'เลือกชื่อหัวหน้าเพื่อเติมตำแหน่งผู้อนุมัติอัตโนมัติ'
-        : 'ใส่รหัสกลาง รพ. ด้านบนเพื่อค้นชื่อหัวหน้า หรือพิมพ์ชื่อเองได้');
+      cb.approverName.setFooterHint('เลือกชื่อหัวหน้าจากสมุดรายชื่อ รพ.นาคู เพื่อเติมตำแหน่งผู้อนุมัติอัตโนมัติ');
     }
   }
 
-  function renderStaffBarState(unlocked) {
-    const bar = $('staff-bar');
-    bar.classList.toggle('unlocked', unlocked);
-    $('staff-bar-icon').textContent = unlocked ? '🔓' : '🔐';
-    $('staff-locked-controls').classList.toggle('hidden', unlocked);
-    $('staff-unlocked-controls').classList.toggle('hidden', !unlocked);
-    $('staff-bar-error').classList.add('hidden');
-
-    if (unlocked) {
-      $('staff-bar-title').textContent = `ปลดล็อกสมุดรายชื่อเจ้าหน้าที่ รพ.นาคู แล้ว (${staffDirectory.length.toLocaleString('th-TH')} รายชื่อ)`;
-      $('staff-bar-sub').textContent = 'พิมพ์ค้นหาหรือกด ▾ ในช่อง "ชื่อ-สกุลผู้ขอ" และ "ชื่อหัวหน้าผู้อนุมัติ" เพื่อเติมตำแหน่ง หน่วยงาน และเบอร์โทรอัตโนมัติ';
-      $('name-hint').className = 'hint ok';
-      $('name-hint').textContent = `✓ ค้นหาจากสมุดรายชื่อ รพ.นาคู ได้แล้ว (${staffDirectory.length} คน) — เลือกชื่อแล้วเติมข้อมูลอื่นให้อัตโนมัติ`;
-    } else {
-      $('staff-bar-title').textContent = 'สมุดรายชื่อเจ้าหน้าที่ รพ.นาคู (ค้นหาชื่อ เติมตำแหน่ง-หน่วยงาน-เบอร์อัตโนมัติ)';
-      $('staff-bar-sub').textContent = 'ใส่รหัสกลาง รพ. ครั้งเดียวเพื่อปลดล็อกช่องค้นหาชื่อผู้ขอและผู้อนุมัติ (หรือพิมพ์กรอกเองด้านล่างได้ทันที)';
-      $('name-hint').className = 'hint';
-      $('name-hint').textContent = 'ปลดล็อกรหัสกลาง รพ. ด้านบนเพื่อค้นจากสมุดรายชื่อ รพ.นาคู หรือพิมพ์เองได้ทันที';
-    }
-  }
-
-  async function unlockStaffDirectory(passcode, silent) {
-    const code = String(passcode || '').trim();
-    const errEl = $('staff-bar-error');
-    if (errEl) errEl.classList.add('hidden');
-    if (!code) {
-      if (!silent && errEl) {
-        errEl.textContent = '⚠️ กรุณากรอกรหัสกลาง รพ. ก่อนปลดล็อก';
-        errEl.classList.remove('hidden');
-      }
-      return;
-    }
-
-    const btn = $('btn-staff-unlock');
-    if (!silent && btn) {
-      btn.disabled = true;
-      btn.textContent = 'กำลังตรวจรหัส...';
-    }
+  function readStoredSessionToken() {
     try {
-      const res = await apiPost({ action: 'staff_directory', staff_passcode: code });
-      if (!res || !res.ok) {
-        throw new Error((res && res.error) || 'รหัสกลาง รพ. ไม่ถูกต้อง');
+      const sRaw = sessionStorage.getItem(SESSION_KEY);
+      if (sRaw) {
+        const obj = JSON.parse(sRaw);
+        if (obj && obj.token && (!obj.expMs || Date.now() < obj.expMs)) return obj.token;
+        sessionStorage.removeItem(SESSION_KEY);
       }
-      currentStaffPasscode = code;
-      localStorage.setItem(STAFF_PASSCODE_KEY, code);
-      setStaffDirectoryItems(res.items || []);
-      renderStaffBarState(true);
-      if (!silent) toast(`ปลดล็อกสมุดรายชื่อแล้ว (${(res.items || []).length} รายชื่อ)`);
-    } catch (e) {
-      if (silent) {
-        // Stored passcode expired/changed: quietly lock
-        currentStaffPasscode = '';
-        localStorage.removeItem(STAFF_PASSCODE_KEY);
-        setStaffDirectoryItems([]);
-        renderStaffBarState(false);
-      } else if (errEl) {
-        errEl.textContent = '⚠️ ' + (e.message || e);
-        errEl.classList.remove('hidden');
+      const lRaw = localStorage.getItem(SESSION_KEY);
+      if (lRaw) {
+        const obj = JSON.parse(lRaw);
+        if (obj && obj.token && (!obj.expMs || Date.now() < obj.expMs)) return obj.token;
+        localStorage.removeItem(SESSION_KEY);
       }
-    } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = 'ปลดล็อกรายชื่อ';
-      }
-    }
+    } catch (e) {}
+    return '';
   }
 
-  function lockStaffDirectory() {
-    currentStaffPasscode = '';
-    localStorage.removeItem(STAFF_PASSCODE_KEY);
-    $('f-staff-passcode').value = '';
-    setStaffDirectoryItems([]);
-    renderStaffBarState(false);
-    toast('ล็อกสมุดรายชื่อเจ้าหน้าที่เรียบร้อย');
-  }
-
-  /* ==================== LOCAL PROFILE MEMORY ==================== */
-  function readSavedProfile() {
+  function saveStoredSessionToken(token, remember, expiresInSec) {
+    const record = JSON.stringify({
+      token,
+      expMs: Date.now() + (Number(expiresInSec || 43200) * 1000)
+    });
+    sessionStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(SESSION_KEY);
     try {
-      return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function saveLocalProfile(payload) {
-    try {
-      const prev = readSavedProfile() || {};
-      const phones = Array.isArray(prev.recent_phones) ? prev.recent_phones : [];
-      const nextPhones = payload.phone
-        ? [payload.phone, ...phones.filter((x) => x !== payload.phone)].slice(0, 6)
-        : phones;
-      const next = {
-        name: payload.requester_name,
-        position: payload.requester_position,
-        department: payload.department,
-        phone: payload.phone,
-        delivery_channel: payload.delivery_channel,
-        delivery_contact: payload.delivery_contact,
-        recent_phones: nextPhones
-      };
-      localStorage.setItem(PROFILE_KEY, JSON.stringify(next));
-      renderSavedProfileBar();
+      if (remember) localStorage.setItem(SESSION_KEY, record);
+      else sessionStorage.setItem(SESSION_KEY, record);
     } catch (e) {}
   }
 
-  function renderSavedProfileBar() {
-    const prof = readSavedProfile();
-    const bar = $('saved-profile-bar');
-    if (cb.phone) {
-      const phones = (prof && Array.isArray(prof.recent_phones)) ? prof.recent_phones : (prof && prof.phone ? [prof.phone] : []);
-      cb.phone.setItems(phones.map((p) => ({
-        value: p,
-        label: p,
-        badge: 'เบอร์ที่เคยใช้'
-      })));
-    }
-    if (!prof || !prof.name) {
-      if (bar) bar.classList.add('hidden');
-      return;
-    }
-    $('saved-profile-preview').textContent = `${prof.name} (${prof.department || '-'}) • โทร ${prof.phone || '-'}`;
-    bar.classList.remove('hidden');
+  function clearStoredSessionToken() {
+    currentSessionToken = '';
+    try {
+      sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem('nakhu_staff_passcode_v1');
+    } catch (e) {}
   }
 
-  function applySavedLocalProfile() {
-    const prof = readSavedProfile();
-    if (!prof) return;
-    if (cb.name) cb.name.setValue(prof.name || '', true);
-    if (cb.position) cb.position.setValue(prof.position || '', true);
-    if (cb.dept) cb.dept.setValue(prof.department || '', true);
-    if (cb.phone) cb.phone.setValue(prof.phone || '', true);
-    if (prof.delivery_channel) {
-      setRadioValue('delivery_channel', prof.delivery_channel);
-      updateDeliveryChannelState();
+  function enterAuthenticatedApp(user, staffItems) {
+    currentUser = user || null;
+    setStaffDirectoryItems(staffItems || []);
+
+    $('auth-gate').classList.add('hidden');
+    $('auth-checking-box').classList.add('hidden');
+    $('app-shell').classList.remove('hidden');
+    $('main-nav-tabs').classList.remove('hidden');
+    $('user-menu').classList.remove('hidden');
+
+    const displayName = (user && user.full_name) || 'เจ้าหน้าที่ รพ.นาคู';
+    const metaSub = [user && user.position, user && user.department].filter(Boolean).join(' • ');
+    $('top-user-name').textContent = '👤 ' + displayName;
+    $('top-user-name').title = metaSub || displayName;
+    $('logged-in-title').textContent = 'เข้าสู่ระบบในนาม: ' + displayName;
+    $('logged-in-sub').textContent =
+      (metaSub ? metaSub + ' • ' : '') +
+      `ปลดล็อกสมุดรายชื่อ รพ.นาคู แล้ว (${staffDirectory.length.toLocaleString('th-TH')} รายชื่อ)`;
+    $('name-hint').className = 'hint ok';
+    $('name-hint').textContent =
+      `✓ เติมชื่อบัญชี HOSxP ของคุณอัตโนมัติแล้ว (พิมพ์ค้นหาหรือกด ▾ จาก ${staffDirectory.length} รายชื่อหากยื่นขอแทนเพื่อนร่วมงาน)`;
+
+    loadHosxpLookups();
+    renderRecentPhones();
+    if (currentUser) {
+      applyStaffMemberToRequester(currentUser, true);
     }
-    if (prof.delivery_contact) {
-      $('f-delivery-contact').value = prof.delivery_contact;
+
+    if (pendingTrackId) {
+      const targetId = pendingTrackId;
+      pendingTrackId = '';
+      switchTab('track');
+      setTimeout(() => openTrackModalById(targetId), 350);
+    } else if (currentAdminPin) {
+      $('admin-lock-card').classList.add('hidden');
+      $('admin-panel').classList.remove('hidden');
     }
-    updateLiveSummary();
-    toast('เติมข้อมูลผู้ขอเดิมเรียบร้อย');
+  }
+
+  function exitToLoginGate(errorMsg) {
+    clearStoredSessionToken();
+    currentUser = null;
+    staffDirectory = [];
+    cachedPublicItems = [];
+    cachedAdminItems = [];
+    currentAdminPin = '';
+    sessionStorage.removeItem('nakhu_admin_pin');
+
+    $('admin-panel').classList.add('hidden');
+    $('admin-lock-card').classList.remove('hidden');
+    $('app-shell').classList.add('hidden');
+    $('main-nav-tabs').classList.add('hidden');
+    $('user-menu').classList.add('hidden');
+    $('auth-checking-box').classList.add('hidden');
+    $('login-form').classList.remove('hidden');
+    $('auth-gate').classList.remove('hidden');
+    $('login-password').value = '';
+
+    const errEl = $('login-error');
+    if (errorMsg) {
+      errEl.textContent = '⚠️ ' + errorMsg;
+      errEl.classList.remove('hidden');
+    } else {
+      errEl.classList.add('hidden');
+    }
+    setTimeout(() => { try { $('login-username').focus(); } catch (e) {} }, 60);
+  }
+
+  function handleAuthRequired(res) {
+    if (res && res.auth_required) {
+      exitToLoginGate(res.error || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบด้วยบัญชี HOSxP ใหม่อีกครั้ง');
+      return true;
+    }
+    return false;
+  }
+
+  async function handleLoginSubmit(ev) {
+    ev.preventDefault();
+    const errEl = $('login-error');
+    errEl.classList.add('hidden');
+    const username = $('login-username').value.trim();
+    const password = $('login-password').value;
+    const remember = $('login-remember').checked;
+
+    if (!username || !password) {
+      errEl.textContent = '⚠️ กรุณากรอกชื่อผู้ใช้ (Username) และรหัสผ่าน (Password) ของ HOSxP ให้ครบถ้วน';
+      errEl.classList.remove('hidden');
+      return;
+    }
+
+    const btn = $('btn-login-submit');
+    btn.disabled = true;
+    btn.textContent = 'กำลังตรวจสอบบัญชี HOSxP...';
+    try {
+      const res = await apiPost({ action: 'hosxp_login', username, password });
+      if (!res || !res.ok || !res.session_token) {
+        throw new Error((res && res.error) || 'ชื่อผู้ใช้หรือรหัสผ่าน HOSxP ไม่ถูกต้อง');
+      }
+      currentSessionToken = res.session_token;
+      saveStoredSessionToken(res.session_token, remember, res.expires_in_sec);
+      $('login-password').value = '';
+      enterAuthenticatedApp(res.user, res.staff_directory);
+      toast('ยินดีต้อนรับ ' + ((res.user && res.user.full_name) || username));
+    } catch (e) {
+      errEl.textContent = '⚠️ ' + (e.message || e);
+      errEl.classList.remove('hidden');
+      $('login-password').select();
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'เข้าสู่ระบบด้วยบัญชี HOSxP';
+    }
+  }
+
+  async function restoreExistingSession() {
+    const stored = readStoredSessionToken();
+    if (!stored) {
+      exitToLoginGate('');
+      return;
+    }
+    $('auth-checking-box').classList.remove('hidden');
+    $('login-form').classList.add('hidden');
+    try {
+      const res = await apiPost({ action: 'session_check', session_token: stored });
+      if (!res || !res.ok) {
+        throw new Error((res && res.error) || 'เซสชันหมดอายุ');
+      }
+      currentSessionToken = stored;
+      enterAuthenticatedApp(res.user, res.staff_directory);
+    } catch (e) {
+      exitToLoginGate('');
+    }
+  }
+
+  /* ==================== DEVICE RECENT PHONES MEMORY ==================== */
+  function loadRecentPhones() {
+    try {
+      const list = JSON.parse(localStorage.getItem(RECENT_PHONES_KEY) || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveRecentPhone(phone) {
+    if (!phone) return;
+    try {
+      const prev = loadRecentPhones();
+      const next = [phone, ...prev.filter((x) => x !== phone)].slice(0, 6);
+      localStorage.setItem(RECENT_PHONES_KEY, JSON.stringify(next));
+      renderRecentPhones();
+    } catch (e) {}
+  }
+
+  function renderRecentPhones() {
+    if (!cb.phone) return;
+    const phones = loadRecentPhones();
+    if (currentUser && currentUser.phone && !phones.includes(currentUser.phone)) {
+      phones.unshift(currentUser.phone);
+    }
+    cb.phone.setItems(phones.map((p) => ({
+      value: p,
+      label: p,
+      badge: currentUser && p === currentUser.phone ? 'เบอร์ในสมุด รพ.' : 'เบอร์ที่เคยใช้'
+    })));
   }
 
   function getActiveDatePresetLabel() {
@@ -956,7 +1040,7 @@
     return {
       action: 'create',
       website: $('f-website').value,
-      staff_passcode: currentStaffPasscode || '',
+      session_token: currentSessionToken || '',
       requester_name: cb.name ? cb.name.getValue() : $('f-name').value.trim(),
       requester_position: cb.position ? cb.position.getValue() : $('f-position').value.trim(),
       department: getDepartmentValue(),
@@ -1125,11 +1209,17 @@
     btn.textContent = 'กำลังบันทึกคำขอและส่งแจ้งเตือน...';
     try {
       const res = await apiPost(payload);
+      if (handleAuthRequired(res)) return;
       if (!res || !res.ok) {
         throw new Error((res && res.error) || 'ไม่สามารถบันทึกคำขอได้');
       }
       saveRecentRequestId(res.request_id);
-      saveLocalProfile(payload);
+      saveRecentPhone(payload.phone);
+      if (currentUser && currentUser.full_name && payload.requester_name.toLowerCase() === currentUser.full_name.toLowerCase()) {
+        currentUser.phone = payload.phone;
+        currentUser.delivery_channel = payload.delivery_channel;
+        currentUser.delivery_contact = payload.delivery_contact;
+      }
       showReceipt(res, payload);
       toast('บันทึกคำขอ ' + res.request_id + ' เรียบร้อย');
     } catch (e) {
@@ -1141,14 +1231,16 @@
     }
   }
 
-  /* ==================== PUBLIC TRACKING ==================== */
+  /* ==================== AUTHENTICATED TRACKING ==================== */
   async function loadPublicRequests() {
+    if (!currentSessionToken) return;
     renderRecentChips();
     const tbody = $('track-tbody');
     tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:26px;">กำลังดึงรายการคำขอล่าสุด...</td></tr>';
     $('track-alert').classList.add('hidden');
     try {
-      const data = await apiGet({ action: 'list', limit: '200' });
+      const data = await apiPost({ action: 'list', session_token: currentSessionToken, limit: 200 });
+      if (handleAuthRequired(data)) return;
       if (!data || !data.ok) throw new Error((data && data.error) || 'โหลดข้อมูลไม่สำเร็จ');
       cachedPublicItems = data.items || [];
       const st = data.stats || {};
@@ -1219,13 +1311,18 @@
   }
 
   async function openTrackModalById(id) {
+    if (!currentSessionToken) return;
     $('m-id').textContent = id;
     $('m-title').textContent = 'กำลังโหลดรายละเอียด...';
     $('m-body').innerHTML = '<div style="padding:18px;text-align:center;color:var(--muted);">กำลังดึงข้อมูล...</div>';
     $('detail-modal').classList.add('open');
 
     try {
-      const data = await apiGet({ action: 'track', id });
+      const data = await apiPost({ action: 'track', id, session_token: currentSessionToken });
+      if (handleAuthRequired(data)) {
+        $('detail-modal').classList.remove('open');
+        return;
+      }
       if (!data || !data.ok) throw new Error((data && data.error) || 'ไม่พบข้อมูลคำขอ');
       const r = data.item;
       const history = data.history || [];
@@ -1458,6 +1555,9 @@
     updateIpdBasisState();
     updateIcdState();
     updateOutputModeState();
+    if (currentUser) {
+      applyStaffMemberToRequester(currentUser, true);
+    }
     updateLiveSummary();
   }
 
@@ -1466,23 +1566,20 @@
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
-    // Staff directory passcode unlock
-    $('btn-staff-unlock').addEventListener('click', () => unlockStaffDirectory($('f-staff-passcode').value, false));
-    $('f-staff-passcode').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        unlockStaffDirectory($('f-staff-passcode').value, false);
-      }
+    // HOSxP Login Gate & Logout
+    $('login-form').addEventListener('submit', handleLoginSubmit);
+    $('btn-toggle-pw').addEventListener('click', () => {
+      const pw = $('login-password');
+      const isHidden = pw.type === 'password';
+      pw.type = isHidden ? 'text' : 'password';
+      $('btn-toggle-pw').textContent = isHidden ? '🙈' : '👁️';
     });
-    $('btn-staff-refresh').addEventListener('click', () => unlockStaffDirectory(currentStaffPasscode, false));
-    $('btn-staff-lock').addEventListener('click', lockStaffDirectory);
-
-    // Local profile auto-remember quick fill
-    $('btn-apply-saved-profile').addEventListener('click', applySavedLocalProfile);
-    $('btn-clear-saved-profile').addEventListener('click', () => {
-      localStorage.removeItem(PROFILE_KEY);
-      renderSavedProfileBar();
-      toast('ลบข้อมูลผู้ขอที่จำไว้บนเครื่องนี้แล้ว');
+    $('btn-logout').addEventListener('click', () => {
+      exitToLoginGate('');
+      toast('ออกจากระบบเรียบร้อยแล้ว');
+    });
+    $('btn-fill-my-profile').addEventListener('click', () => {
+      if (currentUser) applyStaffMemberToRequester(currentUser, false);
     });
 
     document.querySelectorAll('input[name="delivery_channel"]').forEach((r) => {
@@ -1643,22 +1740,14 @@
   initComboboxes();
   bindEvents();
   resetAllDynamicFields();
-  renderSavedProfileBar();
   checkBackendStatus();
-  loadHosxpLookups();
 
-  if (currentStaffPasscode) {
-    unlockStaffDirectory(currentStaffPasscode, true);
-  }
-
-  // Deep link support (?track=REQ-70-0001)
+  // Deep link support (?track=REQ-70-0001) — preserved across mandatory HOSxP login
   const params = new URLSearchParams(location.search);
   const trackId = params.get('track');
   if (trackId) {
-    switchTab('track');
-    setTimeout(() => openTrackModalById(trackId.trim().toUpperCase()), 350);
-  } else if (currentAdminPin) {
-    $('admin-lock-card').classList.add('hidden');
-    $('admin-panel').classList.remove('hidden');
+    pendingTrackId = trackId.trim().toUpperCase();
   }
+
+  restoreExistingSession();
 })();

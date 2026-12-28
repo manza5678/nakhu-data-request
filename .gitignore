@@ -1,6 +1,9 @@
-# Never commit private staff exports or secrets to public GitHub Pages repo
+# Never commit private staff exports, auth verifiers, or secrets to public GitHub Pages repo
 *private*
 *staff_directory*
+*auth_stage*
+*hosxp_auth*
+*.dpapi
 *.secret*
 .env
 .env.*
