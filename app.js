@@ -1,4 +1,4 @@
-/* Nakhu Hospital Data Request Portal v2.0 - Frontend Logic */
+/* Nakhu Hospital Data Request Portal v3.0 - Frontend Logic + HOSxP Searchable Lookups */
 (function () {
   'use strict';
 
@@ -22,12 +22,19 @@
   const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
   const RECENT_KEY = 'nakhu_recent_request_ids_v1';
   const THEME_KEY = 'nakhu_theme_v1';
+  const PROFILE_KEY = 'nakhu_requester_profile_v1';
+  const STAFF_PASSCODE_KEY = 'nakhu_staff_passcode_v1';
 
   let cachedPublicItems = [];
   let cachedAdminItems = [];
   let currentAdminPin = sessionStorage.getItem('nakhu_admin_pin') || '';
+  let currentStaffPasscode = localStorage.getItem(STAFF_PASSCODE_KEY) || '';
+  let staffDirectory = [];
+  let lookupsData = null;
   let activeAdminReqId = '';
   let lastReceiptId = '';
+
+  const cb = {};
 
   const $ = (id) => document.getElementById(id);
 
@@ -192,9 +199,436 @@
   }
 
   function getDepartmentValue() {
-    const v = $('f-dept').value;
-    if (v === '__OTHER__') return $('f-dept-other').value.trim();
-    return v;
+    return cb.dept ? cb.dept.getValue() : $('f-dept').value.trim();
+  }
+
+  /* ==================== HOSxP LOOKUPS & SEARCHABLE COMBOBOXES ==================== */
+  function normalizeIcdTag(raw) {
+    return String(raw || '').trim().replace(/\./g, '').toUpperCase();
+  }
+
+  function initComboboxes() {
+    if (typeof window.NakhuCombobox !== 'function') return;
+
+    cb.name = new window.NakhuCombobox($('f-name'), {
+      mode: 'single',
+      footerHint: 'ใส่รหัสกลาง รพ. ด้านบนเพื่อค้นหารายชื่อเจ้าหน้าที่ รพ.นาคู หรือพิมพ์ชื่อเองได้ทันที',
+      onSelect: (it) => applyStaffMemberToRequester(it.raw),
+      onChange: () => updateLiveSummary()
+    });
+
+    cb.position = new window.NakhuCombobox($('f-position'), {
+      mode: 'single',
+      footerHint: 'พิมพ์ค้นหาจากตำแหน่งงานใน HOSxP หรือพิมพ์ระบุเองได้',
+      onChange: () => updateLiveSummary()
+    });
+
+    cb.dept = new window.NakhuCombobox($('f-dept'), {
+      mode: 'single',
+      footerHint: 'รวม 18 กลุ่มงาน รพ.นาคู และแผนก/จุดบริการจาก HOSxP (พิมพ์เองได้)',
+      onChange: () => updateLiveSummary()
+    });
+
+    cb.phone = new window.NakhuCombobox($('f-phone'), {
+      mode: 'single',
+      footerHint: 'ระบบจำเบอร์ที่เคยใช้บนเครื่องนี้ไว้ให้เลือกซ้ำได้ทันที',
+      onChange: () => updateLiveSummary()
+    });
+
+    cb.referHosp = new window.NakhuCombobox($('f-refer-hosp'), {
+      mode: 'single',
+      footerHint: 'เรียงตามความถี่การส่งต่อจริงของ รพ.นาคู ใน 3 ปีล่าสุด (พิมพ์ชื่อ รพ. อื่นเองได้)',
+      onChange: () => updateLiveSummary()
+    });
+
+    cb.clinDetail = new window.NakhuCombobox($('f-clin-detail'), {
+      mode: 'multi',
+      footerHint: 'คลิกเลือกได้หลายรายการ หรือพิมพ์เกณฑ์เองเช่น FBS > 300 แล้วกด Enter',
+      onChange: () => updateLiveSummary()
+    });
+
+    cb.clinicDetail = new window.NakhuCombobox($('f-clinic-detail'), {
+      mode: 'multi',
+      footerHint: 'เลือกได้หลายคลินิกหรือหอผู้ป่วย หรือพิมพ์ระบุเองแล้วกด Enter',
+      onChange: () => updateLiveSummary()
+    });
+
+    cb.areaDetail = new window.NakhuCombobox($('f-area-detail'), {
+      mode: 'multi',
+      footerHint: 'เลือกได้หลายตำบล/หมู่บ้าน หรือพิมพ์พื้นที่อื่นแล้วกด Enter',
+      onChange: () => updateLiveSummary()
+    });
+
+    cb.icdCodes = new window.NakhuCombobox($('f-icd-codes'), {
+      mode: 'multi',
+      normalizeTag: normalizeIcdTag,
+      footerHint: 'ค้นได้ทั้งรหัส (J449) ชื่อไทย (หืด/เบาหวาน) ชื่ออังกฤษ (COPD) หรือพิมพ์ช่วง E10-E14 แล้วกด Enter',
+      onChange: () => { updateIcdState(); updateLiveSummary(); }
+    });
+
+    cb.icdExclude = new window.NakhuCombobox($('f-icd-exclude'), {
+      mode: 'multi',
+      normalizeTag: normalizeIcdTag,
+      footerHint: 'เลือกโรคที่ต้องการตัดออก หรือพิมพ์ช่วงเช่น Z00-Z99 แล้วกด Enter',
+      onChange: () => updateLiveSummary()
+    });
+
+    cb.pttype = new window.NakhuCombobox($('f-pttype'), {
+      mode: 'single',
+      footerHint: 'เลือกกลุ่มสิทธิหลัก หรือค้นหาจาก 66 สิทธิการรักษาใช้งานจริงใน HOSxP',
+      onChange: () => updateLiveSummary()
+    });
+
+    cb.approverName = new window.NakhuCombobox($('f-approver-name'), {
+      mode: 'single',
+      footerHint: 'ใส่รหัสกลาง รพ. ด้านบนเพื่อค้นชื่อหัวหน้า หรือพิมพ์ชื่อเองได้',
+      onSelect: (it) => {
+        if (it && it.raw && it.raw.position && cb.approverPos) {
+          cb.approverPos.setValue(it.raw.position);
+        }
+      },
+      onChange: () => updateLiveSummary()
+    });
+
+    cb.approverPos = new window.NakhuCombobox($('f-approver-pos'), {
+      mode: 'single',
+      footerHint: 'เลือกตำแหน่งจากฐาน HOSxP หรือพิมพ์เองได้',
+      onChange: () => updateLiveSummary()
+    });
+  }
+
+  function applyStaffMemberToRequester(st) {
+    if (!st) return;
+    if (st.position && cb.position) cb.position.setValue(st.position, true);
+    if (st.department && cb.dept) cb.dept.setValue(st.department, true);
+    const phoneHint = $('phone-hint');
+    if (st.phone) {
+      if (cb.phone) cb.phone.setValue(st.phone, true);
+      else $('f-phone').value = st.phone;
+      phoneHint.className = 'hint ok';
+      phoneHint.textContent = '✓ เติมเบอร์โทรจากสมุดรายชื่อ รพ.นาคู ให้อัตโนมัติแล้ว';
+    } else {
+      phoneHint.className = 'hint';
+      phoneHint.textContent = 'ยังไม่มีเบอร์ในสมุดรายชื่อ — กรอกครั้งนี้ระบบจะบันทึกไว้ให้เติมอัตโนมัติในรอบถัดไป';
+    }
+    if (st.delivery_channel) {
+      setRadioValue('delivery_channel', st.delivery_channel);
+      updateDeliveryChannelState();
+    }
+    if (st.delivery_contact) {
+      $('f-delivery-contact').value = st.delivery_contact;
+    }
+    updateLiveSummary();
+    toast('เติมข้อมูลของ ' + st.full_name + ' เรียบร้อย');
+  }
+
+  function updateClinicalComboboxItems() {
+    if (!cb.clinDetail || !lookupsData) return;
+    const focus = $('f-clin-focus').value || '';
+    const labItems = (lookupsData.labs || []).map(([code, name, unit]) => ({
+      value: name,
+      label: name,
+      code: 'LAB-' + code,
+      sub: unit ? `หน่วย: ${unit}` : 'รายการตรวจทางห้องปฏิบัติการ (HOSxP)',
+      badge: 'Lab',
+      search: `${code} ${name} ${unit}`
+    }));
+    const drugItems = (lookupsData.drugs || []).map(([icode, name, strength, units]) => {
+      const fullLabel = strength ? `${name} (${strength})` : name;
+      return {
+        value: fullLabel,
+        label: name,
+        code: icode,
+        sub: [strength, units].filter(Boolean).join(' • ') || 'รายการยาที่ใช้งาน (HOSxP)',
+        badge: 'ยา',
+        search: `${icode} ${name} ${strength} ${units}`
+      };
+    });
+
+    const hintEl = $('clin-detail-hint');
+    if (focus.includes('Lab')) {
+      cb.clinDetail.setItems(labItems);
+      cb.clinDetail.setPlaceholder('พิมพ์ค้นหาชื่อแล็บ (เช่น HbA1c, FBS, DTX, Cr) หรือกด ▾ เลือกหลายรายการ');
+      if (hintEl) hintEl.textContent = `ค้นหาจากรายการแล็บใน HOSxP (${labItems.length.toLocaleString('th-TH')} รายการ) และพิมพ์เกณฑ์ค่าเช่น FBS > 300 เพิ่มเองได้`;
+    } else if (focus.includes('รายการยา')) {
+      cb.clinDetail.setItems(drugItems);
+      cb.clinDetail.setPlaceholder('พิมพ์ค้นหาชื่อยา (เช่น Metformin, Insulin, Salbutamol) หรือกด ▾ เลือกหลายรายการ');
+      if (hintEl) hintEl.textContent = `ค้นหาจากรายการยาที่ใช้งานใน HOSxP (${drugItems.length.toLocaleString('th-TH')} รายการ) และพิมพ์เงื่อนไขเพิ่มเองได้`;
+    } else {
+      cb.clinDetail.setItems(labItems.concat(drugItems));
+      cb.clinDetail.setPlaceholder('พิมพ์ค้นหาชื่อแล็บ/ยา หรือพิมพ์ชื่อหัตถการ/เกณฑ์ที่ต้องการแล้วกด Enter');
+      if (hintEl) hintEl.textContent = 'ค้นหารวมทั้งรายการแล็บและยาใน HOSxP หรือพิมพ์ชื่อหัตถการ/คัดกรอง/เกณฑ์ที่ต้องการเองได้';
+    }
+  }
+
+  async function loadHosxpLookups() {
+    const badge = $('lookup-status-badge');
+    try {
+      const res = await fetch('data/lookups.json', { cache: 'default' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      lookupsData = data;
+
+      if (cb.position) {
+        cb.position.setItems((data.positions || []).map((p) => ({
+          value: p,
+          label: p,
+          badge: 'HOSxP'
+        })));
+      }
+      if (cb.approverPos) {
+        cb.approverPos.setItems((data.positions || []).map((p) => ({
+          value: p,
+          label: p,
+          badge: 'HOSxP'
+        })));
+      }
+      if (cb.dept) {
+        cb.dept.setItems((data.departments || []).map((d) => ({
+          value: d.name,
+          label: d.name,
+          code: d.type === 'แผนก HOSxP' ? d.code : '',
+          badge: d.type
+        })));
+      }
+      if (cb.clinicDetail) {
+        cb.clinicDetail.setItems((data.clinics_wards || []).map((c) => ({
+          value: `${c.type}: ${c.name}`,
+          label: c.name,
+          code: c.code,
+          badge: c.type
+        })));
+      }
+      if (cb.areaDetail) {
+        cb.areaDetail.setItems((data.areas || []).map((a) => ({
+          value: a.name,
+          label: a.name,
+          badge: a.type
+        })));
+      }
+      if (cb.referHosp) {
+        const referPresets = [
+          { value: 'ทุกโรงพยาบาลปลายทาง', label: 'ทุกโรงพยาบาลปลายทาง', badge: 'ค่าเริ่มต้น', sub: 'ไม่จำกัดโรงพยาบาลปลายทาง' },
+          { value: 'ส่งต่อออกนอกเขตสุขภาพที่ 7', label: 'ส่งต่อออกนอกเขตสุขภาพที่ 7', badge: 'ตัวเลือกด่วน', sub: 'เคสส่งต่อนอกเขต 7 ทั้งหมด' }
+        ];
+        const hospItems = (data.refer_hospitals || []).map((h) => ({
+          value: `${h.name} (${h.code})`,
+          label: h.name,
+          code: h.code,
+          sub: `${h.province ? 'จ.' + h.province + ' • ' : ''}ส่งต่อ ${Number(h.count || 0).toLocaleString('th-TH')} ครั้งใน 3 ปี`,
+          badge: 'รพ.ปลายทาง',
+          search: `${h.code} ${h.name} ${h.province}`
+        }));
+        cb.referHosp.setItems(referPresets.concat(hospItems));
+      }
+      if (cb.pttype) {
+        const ptPresets = [
+          { value: 'ทุกสิทธิการรักษา', label: 'ทุกสิทธิการรักษา', badge: 'ค่าเริ่มต้น', sub: 'รวมผู้ป่วยทุกสิทธิทั้งหมด' },
+          { value: 'เฉพาะสิทธิบัตรทอง (UC)', label: 'เฉพาะสิทธิบัตรทอง (UC)', badge: 'กลุ่มหลัก', search: 'uc บัตรทอง สปสช 30 บาท' },
+          { value: 'เฉพาะสิทธิข้าราชการ / อปท.', label: 'เฉพาะสิทธิข้าราชการ / อปท.', badge: 'กลุ่มหลัก', search: 'ข้าราชการ เบิกจ่ายตรง อปท of' },
+          { value: 'เฉพาะสิทธิประกันสังคม', label: 'เฉพาะสิทธิประกันสังคม', badge: 'กลุ่มหลัก', search: 'ประกันสังคม sss a7' },
+          { value: 'เฉพาะชำระเงินเอง / ต่างด้าว', label: 'เฉพาะชำระเงินเอง / ต่างด้าว', badge: 'กลุ่มหลัก', search: 'ชำระเงินเอง เงินสด ต่างด้าว a1' }
+        ];
+        const ptItems = (data.pttypes || []).map((p) => ({
+          value: `${p.code} - ${p.name}`,
+          label: p.name,
+          code: p.code,
+          badge: p.pcode || 'สิทธิ',
+          search: `${p.code} ${p.name} ${p.pcode}`
+        }));
+        cb.pttype.setItems(ptPresets.concat(ptItems));
+      }
+      if (cb.icdCodes || cb.icdExclude) {
+        const icdItems = (data.icd10 || []).map(([code, en, th]) => ({
+          value: code,
+          label: th || en || code,
+          code: code,
+          sub: th && en ? en : '',
+          search: `${code} ${en} ${th}`
+        }));
+        if (cb.icdCodes) cb.icdCodes.setItems(icdItems);
+        if (cb.icdExclude) cb.icdExclude.setItems(icdItems);
+      }
+
+      updateClinicalComboboxItems();
+      if (badge) {
+        const icdN = (data.icd10 || []).length.toLocaleString('th-TH');
+        badge.textContent = `ค้นหา HOSxP พร้อมใช้ (${icdN} โรค + แล็บ/ยา/สิทธิ/คลินิก)`;
+      }
+    } catch (e) {
+      if (badge) {
+        badge.className = 'pill-badge gold';
+        badge.textContent = 'โหลดฐานค้นหาไม่สำเร็จ (พิมพ์กรอกเองได้ตามปกติ)';
+      }
+    }
+  }
+
+  /* ==================== STAFF DIRECTORY PASSCODE UNLOCK ==================== */
+  function setStaffDirectoryItems(items) {
+    staffDirectory = items || [];
+    const mapped = staffDirectory.map((s) => ({
+      value: s.full_name,
+      label: s.full_name,
+      sub: [s.position, s.department, s.phone ? '📞 ' + s.phone : ''].filter(Boolean).join(' • '),
+      badge: 'บุคลากร รพ.',
+      search: `${s.full_name} ${s.position} ${s.department} ${s.phone}`,
+      raw: s
+    }));
+    if (cb.name) {
+      cb.name.setItems(mapped);
+      cb.name.setFooterHint(mapped.length
+        ? 'เลือกชื่อเพื่อเติมตำแหน่ง หน่วยงาน และเบอร์โทรอัตโนมัติ (หรือพิมพ์ชื่อเองได้)'
+        : 'ใส่รหัสกลาง รพ. ด้านบนเพื่อค้นหารายชื่อเจ้าหน้าที่ รพ.นาคู');
+    }
+    if (cb.approverName) {
+      cb.approverName.setItems(mapped);
+      cb.approverName.setFooterHint(mapped.length
+        ? 'เลือกชื่อหัวหน้าเพื่อเติมตำแหน่งผู้อนุมัติอัตโนมัติ'
+        : 'ใส่รหัสกลาง รพ. ด้านบนเพื่อค้นชื่อหัวหน้า หรือพิมพ์ชื่อเองได้');
+    }
+  }
+
+  function renderStaffBarState(unlocked) {
+    const bar = $('staff-bar');
+    bar.classList.toggle('unlocked', unlocked);
+    $('staff-bar-icon').textContent = unlocked ? '🔓' : '🔐';
+    $('staff-locked-controls').classList.toggle('hidden', unlocked);
+    $('staff-unlocked-controls').classList.toggle('hidden', !unlocked);
+    $('staff-bar-error').classList.add('hidden');
+
+    if (unlocked) {
+      $('staff-bar-title').textContent = `ปลดล็อกสมุดรายชื่อเจ้าหน้าที่ รพ.นาคู แล้ว (${staffDirectory.length.toLocaleString('th-TH')} รายชื่อ)`;
+      $('staff-bar-sub').textContent = 'พิมพ์ค้นหาหรือกด ▾ ในช่อง "ชื่อ-สกุลผู้ขอ" และ "ชื่อหัวหน้าผู้อนุมัติ" เพื่อเติมตำแหน่ง หน่วยงาน และเบอร์โทรอัตโนมัติ';
+      $('name-hint').className = 'hint ok';
+      $('name-hint').textContent = `✓ ค้นหาจากสมุดรายชื่อ รพ.นาคู ได้แล้ว (${staffDirectory.length} คน) — เลือกชื่อแล้วเติมข้อมูลอื่นให้อัตโนมัติ`;
+    } else {
+      $('staff-bar-title').textContent = 'สมุดรายชื่อเจ้าหน้าที่ รพ.นาคู (ค้นหาชื่อ เติมตำแหน่ง-หน่วยงาน-เบอร์อัตโนมัติ)';
+      $('staff-bar-sub').textContent = 'ใส่รหัสกลาง รพ. ครั้งเดียวเพื่อปลดล็อกช่องค้นหาชื่อผู้ขอและผู้อนุมัติ (หรือพิมพ์กรอกเองด้านล่างได้ทันที)';
+      $('name-hint').className = 'hint';
+      $('name-hint').textContent = 'ปลดล็อกรหัสกลาง รพ. ด้านบนเพื่อค้นจากสมุดรายชื่อ รพ.นาคู หรือพิมพ์เองได้ทันที';
+    }
+  }
+
+  async function unlockStaffDirectory(passcode, silent) {
+    const code = String(passcode || '').trim();
+    const errEl = $('staff-bar-error');
+    if (errEl) errEl.classList.add('hidden');
+    if (!code) {
+      if (!silent && errEl) {
+        errEl.textContent = '⚠️ กรุณากรอกรหัสกลาง รพ. ก่อนปลดล็อก';
+        errEl.classList.remove('hidden');
+      }
+      return;
+    }
+
+    const btn = $('btn-staff-unlock');
+    if (!silent && btn) {
+      btn.disabled = true;
+      btn.textContent = 'กำลังตรวจรหัส...';
+    }
+    try {
+      const res = await apiPost({ action: 'staff_directory', staff_passcode: code });
+      if (!res || !res.ok) {
+        throw new Error((res && res.error) || 'รหัสกลาง รพ. ไม่ถูกต้อง');
+      }
+      currentStaffPasscode = code;
+      localStorage.setItem(STAFF_PASSCODE_KEY, code);
+      setStaffDirectoryItems(res.items || []);
+      renderStaffBarState(true);
+      if (!silent) toast(`ปลดล็อกสมุดรายชื่อแล้ว (${(res.items || []).length} รายชื่อ)`);
+    } catch (e) {
+      if (silent) {
+        // Stored passcode expired/changed: quietly lock
+        currentStaffPasscode = '';
+        localStorage.removeItem(STAFF_PASSCODE_KEY);
+        setStaffDirectoryItems([]);
+        renderStaffBarState(false);
+      } else if (errEl) {
+        errEl.textContent = '⚠️ ' + (e.message || e);
+        errEl.classList.remove('hidden');
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'ปลดล็อกรายชื่อ';
+      }
+    }
+  }
+
+  function lockStaffDirectory() {
+    currentStaffPasscode = '';
+    localStorage.removeItem(STAFF_PASSCODE_KEY);
+    $('f-staff-passcode').value = '';
+    setStaffDirectoryItems([]);
+    renderStaffBarState(false);
+    toast('ล็อกสมุดรายชื่อเจ้าหน้าที่เรียบร้อย');
+  }
+
+  /* ==================== LOCAL PROFILE MEMORY ==================== */
+  function readSavedProfile() {
+    try {
+      return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveLocalProfile(payload) {
+    try {
+      const prev = readSavedProfile() || {};
+      const phones = Array.isArray(prev.recent_phones) ? prev.recent_phones : [];
+      const nextPhones = payload.phone
+        ? [payload.phone, ...phones.filter((x) => x !== payload.phone)].slice(0, 6)
+        : phones;
+      const next = {
+        name: payload.requester_name,
+        position: payload.requester_position,
+        department: payload.department,
+        phone: payload.phone,
+        delivery_channel: payload.delivery_channel,
+        delivery_contact: payload.delivery_contact,
+        recent_phones: nextPhones
+      };
+      localStorage.setItem(PROFILE_KEY, JSON.stringify(next));
+      renderSavedProfileBar();
+    } catch (e) {}
+  }
+
+  function renderSavedProfileBar() {
+    const prof = readSavedProfile();
+    const bar = $('saved-profile-bar');
+    if (cb.phone) {
+      const phones = (prof && Array.isArray(prof.recent_phones)) ? prof.recent_phones : (prof && prof.phone ? [prof.phone] : []);
+      cb.phone.setItems(phones.map((p) => ({
+        value: p,
+        label: p,
+        badge: 'เบอร์ที่เคยใช้'
+      })));
+    }
+    if (!prof || !prof.name) {
+      if (bar) bar.classList.add('hidden');
+      return;
+    }
+    $('saved-profile-preview').textContent = `${prof.name} (${prof.department || '-'}) • โทร ${prof.phone || '-'}`;
+    bar.classList.remove('hidden');
+  }
+
+  function applySavedLocalProfile() {
+    const prof = readSavedProfile();
+    if (!prof) return;
+    if (cb.name) cb.name.setValue(prof.name || '', true);
+    if (cb.position) cb.position.setValue(prof.position || '', true);
+    if (cb.dept) cb.dept.setValue(prof.department || '', true);
+    if (cb.phone) cb.phone.setValue(prof.phone || '', true);
+    if (prof.delivery_channel) {
+      setRadioValue('delivery_channel', prof.delivery_channel);
+      updateDeliveryChannelState();
+    }
+    if (prof.delivery_contact) {
+      $('f-delivery-contact').value = prof.delivery_contact;
+    }
+    updateLiveSummary();
+    toast('เติมข้อมูลผู้ขอเดิมเรียบร้อย');
   }
 
   function getActiveDatePresetLabel() {
@@ -351,15 +785,18 @@
     $('icd-input-wrap').classList.toggle('hidden', isAll);
     $('icd-match-wrap').classList.toggle('hidden', isAll);
     if (!isAll) {
-      const raw = $('f-icd-codes').value.trim();
+      const raw = cb.icdCodes ? cb.icdCodes.getValue() : $('f-icd-codes').value.trim();
       const helper = $('icd-helper');
       if (raw && raw.includes('.')) {
         const cleaned = raw.replace(/\./g, '').toUpperCase();
         helper.className = 'hint ok';
         helper.textContent = `ระบบ HOSxP เก็บรหัสโรคแบบไม่มีจุด -> ระบบจะตีความเป็น: ${cleaned}`;
+      } else if (raw) {
+        helper.className = 'hint ok';
+        helper.textContent = `รหัสโรคที่เลือกปัจจุบัน: ${raw}`;
       } else {
         helper.className = 'hint';
-        helper.textContent = 'พิมพ์คั่นด้วยเครื่องหมายจุลภาค (,) หรือระบุช่วงด้วยขีด (-) เช่น J449, J459';
+        helper.textContent = 'ค้นหาจาก 4,602 รหัสโรคที่ใช้จริงใน รพ.นาคู เลือกได้หลายรหัสเป็นแท็ก หรือพิมพ์ช่วงรหัสเช่น E10-E14 แล้วกด Enter';
       }
     }
   }
@@ -383,9 +820,7 @@
       return `${$('f-rank-topn').value} | ${$('f-rank-zcode').value}`;
     }
     if (cat === 'refer_out') {
-      const hosp = $('f-refer-hosp').value === 'ระบุโรงพยาบาลปลายทางเอง'
-        ? ($('f-refer-hosp-other').value.trim() || 'ระบุเอง')
-        : $('f-refer-hosp').value;
+      const hosp = (cb.referHosp ? cb.referHosp.getValue() : $('f-refer-hosp').value.trim()) || 'ทุกโรงพยาบาลปลายทาง';
       return `ปลายทาง: ${hosp} | เกณฑ์โรค: ${$('f-refer-dx').value} | รถส่งต่อ: ${$('f-refer-car').value}`;
     }
     if (cat === 'kpi_time') {
@@ -393,7 +828,7 @@
       return $('f-kpi-type').value + (d ? ` (${d})` : '');
     }
     if (cat === 'clinical_other') {
-      const d = $('f-clin-detail').value.trim();
+      const d = cb.clinDetail ? cb.clinDetail.getValue() : $('f-clin-detail').value.trim();
       return `${$('f-clin-focus').value}` + (d ? ` | รายการ/เกณฑ์: ${d}` : '');
     }
     return '';
@@ -409,12 +844,8 @@
   }
 
   function getPttypeFilterValue() {
-    const v = $('f-pttype').value;
-    if (v === 'ระบุกลุ่มสิทธิเอง') {
-      const c = $('f-pttype-custom').value.trim();
-      return c ? `ระบุเอง: ${c}` : 'ระบุกลุ่มสิทธิเอง';
-    }
-    return v;
+    const v = cb.pttype ? cb.pttype.getValue() : $('f-pttype').value.trim();
+    return v || 'ทุกสิทธิการรักษา';
   }
 
   function getShiftFilterValue() {
@@ -438,25 +869,28 @@
     const cat = getRadioValue('report_category');
     const catDetails = buildCategoryDetailsText();
     const icdMode = getRadioValue('icd_mode');
+    const icdRaw = cb.icdCodes ? cb.icdCodes.getValue() : $('f-icd-codes').value.trim();
     const icdText = icdMode.includes('ALL')
       ? 'ทุกโรค (ALL)'
-      : `${($('f-icd-codes').value.trim() || 'ยังไม่ระบุ')} (${icdMode})`;
-    const icdExcl = $('f-icd-exclude').value.trim();
+      : `${(icdRaw || 'ยังไม่ระบุ')} (${icdMode})`;
+    const icdExcl = cb.icdExclude ? cb.icdExclude.getValue() : $('f-icd-exclude').value.trim();
     const sp = getCheckedValues('service_points');
-    const clinicTxt = $('sp-clinic-chk').checked && $('f-clinic-detail').value.trim()
-      ? ` [${$('f-clinic-detail').value.trim()}]`
+    const clinicVal = cb.clinicDetail ? cb.clinicDetail.getValue() : $('f-clinic-detail').value.trim();
+    const clinicTxt = $('sp-clinic-chk').checked && clinicVal
+      ? ` [${clinicVal}]`
       : '';
     const ipdBasis = $('sp-ipd-chk').checked ? ` • IPD: ${getRadioValue('ipd_date_basis')}` : '';
     const area = getRadioValue('area_scope');
-    const areaExtra = $('area-custom-radio').checked && $('f-area-detail').value.trim()
-      ? `: ${$('f-area-detail').value.trim()}`
+    const areaVal = cb.areaDetail ? cb.areaDetail.getValue() : $('f-area-detail').value.trim();
+    const areaExtra = $('area-custom-radio').checked && areaVal
+      ? `: ${areaVal}`
       : '';
     const deliv = getRadioValue('delivery_channel') + ($('f-delivery-contact').value.trim() ? ` (${$('f-delivery-contact').value.trim()})` : '');
 
     const items = [
       ['ชื่อรายงาน', $('f-title').value.trim() || '(ยังไม่ระบุ)'],
       ['ประเภทงาน', categoryLabel(cat) + (catDetails ? ` — ${catDetails}` : '')],
-      ['หน่วยงาน / ผู้ขอ', `${getDepartmentValue() || '-'} / ${$('f-name').value.trim() || '-'}`],
+      ['หน่วยงาน / ผู้ขอ', `${getDepartmentValue() || '-'} / ${(cb.name ? cb.name.getValue() : $('f-name').value.trim()) || '-'}`],
       ['ช่องทางรับไฟล์ & รูปแบบ', `${deliv} • ${getRadioValue('file_format')}`],
       ['การนำไปใช้ & ความถี่', `${getRadioValue('usage_scope')} • ${$('f-frequency').value}`],
       ['กำหนดส่ง', `${formatThaiDate($('f-deadline').value)}${$('f-urgency-reason').value.trim() ? ' (ด่วน: ' + $('f-urgency-reason').value.trim() + ')' : ''}`],
@@ -479,24 +913,28 @@
     const mode = getRadioValue('output_mode');
     const cat = getRadioValue('report_category');
     const sp = getCheckedValues('service_points');
-    if ($('sp-clinic-chk').checked && $('f-clinic-detail').value.trim()) {
-      sp.push('ระบุเพิ่มเติม: ' + $('f-clinic-detail').value.trim());
+    const clinicVal = cb.clinicDetail ? cb.clinicDetail.getValue() : $('f-clinic-detail').value.trim();
+    if ($('sp-clinic-chk').checked && clinicVal) {
+      sp.push('ระบุเพิ่มเติม: ' + clinicVal);
     }
     const icdMode = getRadioValue('icd_mode');
-    const rawIcd = $('f-icd-codes').value.trim();
+    const rawIcd = cb.icdCodes ? cb.icdCodes.getValue() : $('f-icd-codes').value.trim();
     const normalizedIcd = icdMode.includes('ALL') ? 'ALL' : rawIcd.replace(/\./g, '').toUpperCase();
-    const normalizedExclude = $('f-icd-exclude').value.trim().replace(/\./g, '').toUpperCase();
+    const rawExcl = cb.icdExclude ? cb.icdExclude.getValue() : $('f-icd-exclude').value.trim();
+    const normalizedExclude = rawExcl.replace(/\./g, '').toUpperCase();
     const deliveryChannel = getRadioValue('delivery_channel');
     const deliveryContact = $('f-delivery-contact').value.trim();
     const isUrgent = daysUntil($('f-deadline').value) <= 2;
+    const areaVal = cb.areaDetail ? cb.areaDetail.getValue() : $('f-area-detail').value.trim();
 
     return {
       action: 'create',
       website: $('f-website').value,
-      requester_name: $('f-name').value.trim(),
-      requester_position: $('f-position').value.trim(),
+      staff_passcode: currentStaffPasscode || '',
+      requester_name: cb.name ? cb.name.getValue() : $('f-name').value.trim(),
+      requester_position: cb.position ? cb.position.getValue() : $('f-position').value.trim(),
       department: getDepartmentValue(),
-      phone: $('f-phone').value.trim(),
+      phone: cb.phone ? cb.phone.getValue() : $('f-phone').value.trim(),
       email: deliveryChannel === 'ส่งทางอีเมล' ? deliveryContact : (deliveryContact ? `${deliveryChannel}: ${deliveryContact}` : deliveryChannel),
       delivery_channel: deliveryChannel,
       delivery_contact: deliveryContact,
@@ -520,7 +958,7 @@
       shift_filter: getShiftFilterValue(),
       counting_unit: $('f-counting').value,
       area_scope: getRadioValue('area_scope'),
-      area_detail: $('area-custom-radio').checked ? $('f-area-detail').value.trim() : '',
+      area_detail: $('area-custom-radio').checked ? areaVal : '',
       icd_mode: icdMode,
       icd_codes: normalizedIcd,
       icd_match_type: icdMode.includes('ALL') ? '' : $('f-icd-match').value,
@@ -533,8 +971,8 @@
         ? getCheckedValues('ind_cols')
         : (getCheckedValues('sum_dims').length ? getCheckedValues('sum_dims') : ['ยอดรวมภาพรวม']),
       extra_conditions: $('f-extra').value.trim(),
-      approver_name: $('f-approver-name').value.trim(),
-      approver_position: $('f-approver-pos').value.trim(),
+      approver_name: cb.approverName ? cb.approverName.getValue() : $('f-approver-name').value.trim(),
+      approver_position: cb.approverPos ? cb.approverPos.getValue() : $('f-approver-pos').value.trim(),
       pdpa_approval_ref: getPdpaApprovalRefValue(),
       pdpa_acknowledged: mode === 'individual_list' ? $('f-pdpa-ack').checked : true
     };
@@ -557,7 +995,8 @@
     if (daysUntil(p.deadline) <= 2 && !p.urgency_reason) {
       return 'กรุณาระบุเหตุผลความเร่งด่วน (กรณีขอรับรายงานภายใน 2 วัน)';
     }
-    if (p.report_category === 'clinical_other' && !$('f-clin-detail').value.trim()) {
+    const clinVal = cb.clinDetail ? cb.clinDetail.getValue() : $('f-clin-detail').value.trim();
+    if (p.report_category === 'clinical_other' && !clinVal) {
       return 'กรุณาระบุชื่อรายการแล็บ/ยา/หัตถการ หรือเกณฑ์ข้อมูลที่ต้องการ';
     }
     if (!p.date_start || !p.date_end) return 'กรุณาระบุช่วงวันที่ของข้อมูล';
@@ -566,7 +1005,6 @@
     if ($('area-custom-radio').checked && !p.area_detail) return 'กรุณาระบุตำบลหรือหมู่บ้านเฉพาะที่ต้องการ';
     if (!p.icd_mode.includes('ALL') && !p.icd_codes) return 'กรุณาระบุรหัสโรค (หรือเลือก "ไม่จำกัดโรค ALL")';
     if ($('f-age').value === 'ระบุช่วงอายุเอง' && !$('f-age-custom').value.trim()) return 'กรุณาระบุช่วงอายุที่ต้องการ';
-    if ($('f-pttype').value === 'ระบุกลุ่มสิทธิเอง' && !$('f-pttype-custom').value.trim()) return 'กรุณาระบุกลุ่มสิทธิการรักษาที่ต้องการ';
     if ($('f-shift').value === 'ระบุช่วงเวลาเอง' && !$('f-shift-custom').value.trim()) return 'กรุณาระบุช่วงเวลา/เวรที่ต้องการ';
     if (p.output_mode === 'individual_list') {
       if (!p.dimensions_or_columns || p.dimensions_or_columns.length === 0) {
@@ -665,6 +1103,7 @@
         throw new Error((res && res.error) || 'ไม่สามารถบันทึกคำขอได้');
       }
       saveRecentRequestId(res.request_id);
+      saveLocalProfile(payload);
       showReceipt(res, payload);
       toast('บันทึกคำขอ ' + res.request_id + ' เรียบร้อย');
     } catch (e) {
@@ -966,17 +1405,30 @@
 
   /* ==================== INIT ==================== */
   function resetAllDynamicFields() {
-    $('dept-other-wrap').classList.add('hidden');
-    $('f-clinic-detail').classList.add('hidden');
-    $('f-area-detail').classList.add('hidden');
-    $('f-refer-hosp-other').classList.add('hidden');
+    $('clinic-detail-wrap').classList.add('hidden');
+    $('area-detail-wrap').classList.add('hidden');
     $('f-shift-custom').classList.add('hidden');
     $('f-age-custom').classList.add('hidden');
-    $('f-pttype-custom').classList.add('hidden');
+
+    if (cb.name) cb.name.clear(true);
+    if (cb.position) cb.position.clear(true);
+    if (cb.dept) cb.dept.clear(true);
+    if (cb.phone) cb.phone.clear(true);
+    if (cb.referHosp) cb.referHosp.setValue('ทุกโรงพยาบาลปลายทาง', true);
+    if (cb.pttype) cb.pttype.setValue('ทุกสิทธิการรักษา', true);
+    if (cb.clinDetail) cb.clinDetail.clear(true);
+    if (cb.clinicDetail) cb.clinicDetail.clear(true);
+    if (cb.areaDetail) cb.areaDetail.clear(true);
+    if (cb.icdCodes) cb.icdCodes.clear(true);
+    if (cb.icdExclude) cb.icdExclude.clear(true);
+    if (cb.approverName) cb.approverName.clear(true);
+    if (cb.approverPos) cb.approverPos.clear(true);
+
     setDatePreset('fy2569');
     setDeadlineOffset(3);
     updateDeliveryChannelState();
     updateCategoryState(false);
+    updateClinicalComboboxItems();
     updateIpdBasisState();
     updateIcdState();
     updateOutputModeState();
@@ -988,9 +1440,23 @@
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
-    $('f-dept').addEventListener('change', () => {
-      $('dept-other-wrap').classList.toggle('hidden', $('f-dept').value !== '__OTHER__');
-      updateLiveSummary();
+    // Staff directory passcode unlock
+    $('btn-staff-unlock').addEventListener('click', () => unlockStaffDirectory($('f-staff-passcode').value, false));
+    $('f-staff-passcode').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        unlockStaffDirectory($('f-staff-passcode').value, false);
+      }
+    });
+    $('btn-staff-refresh').addEventListener('click', () => unlockStaffDirectory(currentStaffPasscode, false));
+    $('btn-staff-lock').addEventListener('click', lockStaffDirectory);
+
+    // Local profile auto-remember quick fill
+    $('btn-apply-saved-profile').addEventListener('click', applySavedLocalProfile);
+    $('btn-clear-saved-profile').addEventListener('click', () => {
+      localStorage.removeItem(PROFILE_KEY);
+      renderSavedProfileBar();
+      toast('ลบข้อมูลผู้ขอที่จำไว้บนเครื่องนี้แล้ว');
     });
 
     document.querySelectorAll('input[name="delivery_channel"]').forEach((r) => {
@@ -1015,8 +1481,8 @@
       r.addEventListener('change', () => { updateCategoryState(true); updateLiveSummary(); });
     });
 
-    $('f-refer-hosp').addEventListener('change', () => {
-      $('f-refer-hosp-other').classList.toggle('hidden', $('f-refer-hosp').value !== 'ระบุโรงพยาบาลปลายทางเอง');
+    $('f-clin-focus').addEventListener('change', () => {
+      updateClinicalComboboxItems();
       updateLiveSummary();
     });
 
@@ -1044,7 +1510,7 @@
             chk.checked = chk.value.includes('OPD') || chk.value.includes('ER') || chk.value.includes('IPD');
           }
         });
-        $('f-clinic-detail').classList.toggle('hidden', !$('sp-clinic-chk').checked);
+        $('clinic-detail-wrap').classList.toggle('hidden', !$('sp-clinic-chk').checked);
         updateIpdBasisState();
         updateLiveSummary();
       });
@@ -1052,7 +1518,7 @@
 
     $('sp-ipd-chk').addEventListener('change', () => { updateIpdBasisState(); updateLiveSummary(); });
     $('sp-clinic-chk').addEventListener('change', () => {
-      $('f-clinic-detail').classList.toggle('hidden', !$('sp-clinic-chk').checked);
+      $('clinic-detail-wrap').classList.toggle('hidden', !$('sp-clinic-chk').checked);
       updateLiveSummary();
     });
 
@@ -1064,14 +1530,10 @@
       $('f-age-custom').classList.toggle('hidden', $('f-age').value !== 'ระบุช่วงอายุเอง');
       updateLiveSummary();
     });
-    $('f-pttype').addEventListener('change', () => {
-      $('f-pttype-custom').classList.toggle('hidden', $('f-pttype').value !== 'ระบุกลุ่มสิทธิเอง');
-      updateLiveSummary();
-    });
 
     document.querySelectorAll('input[name="area_scope"]').forEach((r) => {
       r.addEventListener('change', () => {
-        $('f-area-detail').classList.toggle('hidden', !$('area-custom-radio').checked);
+        $('area-detail-wrap').classList.toggle('hidden', !$('area-custom-radio').checked);
         updateLiveSummary();
       });
     });
@@ -1079,7 +1541,17 @@
     document.querySelectorAll('input[name="icd_mode"]').forEach((r) => {
       r.addEventListener('change', () => { updateIcdState(); updateLiveSummary(); });
     });
-    $('f-icd-codes').addEventListener('input', () => { updateIcdState(); updateLiveSummary(); });
+
+    $('icd-quick-chips').querySelectorAll('[data-icd-add]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (cb.icdCodes) cb.icdCodes.addTag(btn.dataset.icdAdd, null, false);
+      });
+    });
+    $('icd-excl-chips').querySelectorAll('[data-excl-add]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (cb.icdExclude) cb.icdExclude.addTag(btn.dataset.exclAdd, null, false);
+      });
+    });
 
     document.querySelectorAll('input[name="output_mode"]').forEach((r) => {
       r.addEventListener('change', () => { updateOutputModeState(); updateLiveSummary(); });
@@ -1142,9 +1614,16 @@
   }
 
   initTheme();
+  initComboboxes();
   bindEvents();
   resetAllDynamicFields();
+  renderSavedProfileBar();
   checkBackendStatus();
+  loadHosxpLookups();
+
+  if (currentStaffPasscode) {
+    unlockStaffDirectory(currentStaffPasscode, true);
+  }
 
   // Deep link support (?track=REQ-70-0001)
   const params = new URLSearchParams(location.search);

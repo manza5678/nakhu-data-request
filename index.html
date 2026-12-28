@@ -39,8 +39,9 @@
         <p>ยื่นคำขอให้ฝ่ายสารสนเทศดึงข้อมูลจากฐาน HOSxP รองรับทั้งสถิติโรค จัดอันดับ Top N ส่งต่อ ตัวชี้วัดเวลารอคอย และข้อมูลแล็บ/ยา พร้อมติดตามสถานะคิวออนไลน์ได้ทันที</p>
         <div class="hero-badges">
           <span class="pill-badge" id="api-status-badge"><span class="conn-dot" id="api-dot"></span> <span id="api-status-text">กำลังตรวจการเชื่อมต่อ...</span></span>
+          <span class="pill-badge teal" id="lookup-status-badge">กำลังโหลดฐานค้นหา HOSxP...</span>
           <span class="pill-badge gold">ไม่เปิดเผยข้อมูลผู้ป่วยบนหน้าเว็บ (PDPA)</span>
-          <span class="pill-badge teal">กรอกได้เลย ไม่ต้องลงชื่อเข้าใช้</span>
+          <span class="pill-badge">กรอกได้เลย ไม่ต้องลงชื่อเข้าใช้</span>
         </div>
       </div>
     </section>
@@ -84,49 +85,56 @@
               <p>เบอร์โทรและช่องทางติดต่อเก็บไว้สำหรับฝ่ายสารสนเทศติดต่อกลับและส่งไฟล์เท่านั้น ไม่แสดงบนหน้าติดตามสถานะสาธารณะ</p>
             </div>
           </div>
+
+          <!-- Auto-remembered local requester profile quick-fill -->
+          <div id="saved-profile-bar" class="saved-profile-bar hidden">
+            <div>✨ <strong>พบข้อมูลผู้ขอที่เคยกรอกบนเครื่องนี้:</strong> <span id="saved-profile-preview"></span></div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-apply-saved-profile">เติมข้อมูลเดิมอัตโนมัติ</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-saved-profile">ลบความจำเครื่อง</button>
+            </div>
+          </div>
+
+          <!-- Hospital Staff Directory Unlock Bar (Passcode-protected via private Google Sheets) -->
+          <div id="staff-bar" class="staff-bar">
+            <div class="staff-bar-info">
+              <div class="staff-bar-icon" id="staff-bar-icon">🔐</div>
+              <div>
+                <div class="staff-bar-title" id="staff-bar-title">สมุดรายชื่อเจ้าหน้าที่ รพ.นาคู (ค้นหาชื่อ เติมตำแหน่ง-หน่วยงาน-เบอร์อัตโนมัติ)</div>
+                <div class="staff-bar-sub" id="staff-bar-sub">ใส่รหัสกลาง รพ. ครั้งเดียวเพื่อปลดล็อกช่องค้นหาชื่อผู้ขอและผู้อนุมัติ (หรือพิมพ์กรอกเองด้านล่างได้ทันที)</div>
+              </div>
+            </div>
+            <div class="staff-bar-controls" id="staff-locked-controls">
+              <input type="password" id="f-staff-passcode" placeholder="กรอกรหัสกลาง รพ." autocomplete="off">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-staff-unlock">ปลดล็อกรายชื่อ</button>
+            </div>
+            <div class="staff-bar-controls hidden" id="staff-unlocked-controls">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-staff-refresh">รีเฟรชรายชื่อ</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-staff-lock">ล็อกออก</button>
+            </div>
+            <div id="staff-bar-error" class="alert-box danger hidden" style="width:100%;padding:8px 12px;font-size:0.8rem;"></div>
+          </div>
+
           <div class="grid">
             <div class="field">
               <label for="f-name">ชื่อ-สกุลผู้ขอ <span class="req">*</span></label>
-              <input type="text" id="f-name" required placeholder="เช่น นางสร้อยศรี วรสาร หรือ นพ.สมชาย ใจดี">
-              <div class="hint">ใส่คำนำหน้า จุด หรือวงเล็บได้ตามปกติ</div>
+              <input type="text" id="f-name" required placeholder="พิมพ์ชื่อ-สกุลเพื่อค้นหา หรือพิมพ์เอง (เช่น นางสร้อยศรี วรสาร)">
+              <div class="hint" id="name-hint">ปลดล็อกรหัสกลาง รพ. ด้านบนเพื่อค้นจากสมุดรายชื่อ รพ.นาคู หรือพิมพ์เองได้ทันที</div>
             </div>
             <div class="field">
               <label for="f-position">ตำแหน่ง <span class="req">*</span></label>
-              <input type="text" id="f-position" required placeholder="เช่น พยาบาลวิชาชีพชำนาญการ, จพ.เวชสถิติ">
+              <input type="text" id="f-position" required placeholder="พิมพ์ค้นหา หรือกด ▾ เพื่อเลือกตำแหน่งจากฐาน HOSxP">
+              <div class="hint">ค้นหาจากตำแหน่งงานจริงใน HOSxP หรือพิมพ์ระบุเองได้</div>
             </div>
             <div class="field">
               <label for="f-dept">หน่วยงาน / กลุ่มงาน <span class="req">*</span></label>
-              <select id="f-dept" required>
-                <option value="">-- เลือกกลุ่มงาน / หน่วยงาน --</option>
-                <option value="กลุ่มงานบริหารทั่วไป">กลุ่มงานบริหารทั่วไป</option>
-                <option value="กลุ่มงานการแพทย์">กลุ่มงานการแพทย์</option>
-                <option value="กลุ่มงานการพยาบาล">กลุ่มงานการพยาบาล</option>
-                <option value="กลุ่มงานบริการด้านปฐมภูมิและองค์รวม">กลุ่มงานบริการด้านปฐมภูมิและองค์รวม</option>
-                <option value="กลุ่มงานเภสัชกรรมและคุ้มครองผู้บริโภค">กลุ่มงานเภสัชกรรมและคุ้มครองผู้บริโภค</option>
-                <option value="กลุ่มงานทันตกรรม">กลุ่มงานทันตกรรม</option>
-                <option value="กลุ่มงานเทคนิคการแพทย์">กลุ่มงานเทคนิคการแพทย์</option>
-                <option value="กลุ่มงานรังสีวิทยา">กลุ่มงานรังสีวิทยา</option>
-                <option value="กลุ่มงานเวชกรรมฟื้นฟู / กายภาพบำบัด">กลุ่มงานเวชกรรมฟื้นฟู / กายภาพบำบัด</option>
-                <option value="กลุ่มงานแพทย์แผนไทยและการแพทย์ทางเลือก">กลุ่มงานแพทย์แผนไทยและการแพทย์ทางเลือก</option>
-                <option value="กลุ่มงานโภชนศาสตร์">กลุ่มงานโภชนศาสตร์</option>
-                <option value="กลุ่มงานประกันสุขภาพ ยุทธศาสตร์ และสารสนเทศทางการแพทย์">กลุ่มงานประกันสุขภาพ ยุทธศาสตร์ และสารสนเทศทางการแพทย์</option>
-                <option value="งานเวชระเบียนและสถิติ">งานเวชระเบียนและสถิติ</option>
-                <option value="งานผู้ป่วยนอก (OPD)">งานผู้ป่วยนอก (OPD)</option>
-                <option value="งานอุบัติเหตุและฉุกเฉิน (ER)">งานอุบัติเหตุและฉุกเฉิน (ER)</option>
-                <option value="งานผู้ป่วยใน (IPD)">งานผู้ป่วยใน (IPD)</option>
-                <option value="งานคลินิกโรคเรื้อรัง (NCD / คลินิกพิเศษ)">งานคลินิกโรคเรื้อรัง (NCD / คลินิกพิเศษ)</option>
-                <option value="งานพัฒนาคุณภาพ (HA) / ควบคุมการติดเชื้อ (IC)">งานพัฒนาคุณภาพ (HA) / ควบคุมการติดเชื้อ (IC)</option>
-                <option value="__OTHER__">อื่นๆ (ระบุเอง)</option>
-              </select>
-            </div>
-            <div class="field hidden" id="dept-other-wrap">
-              <label for="f-dept-other">ระบุชื่อหน่วยงาน / กลุ่มงาน <span class="req">*</span></label>
-              <input type="text" id="f-dept-other" placeholder="พิมพ์ชื่อหน่วยงานของคุณ">
+              <input type="text" id="f-dept" required placeholder="พิมพ์ค้นหา หรือกด ▾ เพื่อเลือกกลุ่มงาน / แผนก HOSxP">
+              <div class="hint">รวม 18 กลุ่มงาน รพ.นาคู และแผนก/จุดบริการจาก HOSxP (พิมพ์ชื่ออื่นเองได้)</div>
             </div>
             <div class="field">
               <label for="f-phone">เบอร์โทรศัพท์ติดต่อ <span class="req">*</span></label>
               <input type="tel" id="f-phone" required placeholder="เช่น 0812345678 หรือเบอร์ภายใน รพ.">
-              <div class="hint">รองรับเบอร์มือถือ 10 หลัก (ใส่ขีดหรือไม่ก็ได้) หรือเบอร์ภายใน</div>
+              <div class="hint" id="phone-hint">เติมให้อัตโนมัติหากบันทึกไว้ในสมุดรายชื่อ รพ. หรือพิมพ์ครั้งเดียวเครื่องจะจำไว้ให้เลือกซ้ำได้</div>
             </div>
 
             <div class="field full">
@@ -327,14 +335,8 @@
                 <div class="grid">
                   <div class="field">
                     <label for="f-refer-hosp">โรงพยาบาลปลายทาง</label>
-                    <select id="f-refer-hosp">
-                      <option value="ทุกโรงพยาบาลปลายทาง">ทุกโรงพยาบาลปลายทาง</option>
-                      <option value="เฉพาะ รพ.กาฬสินธุ์">เฉพาะ รพ.กาฬสินธุ์</option>
-                      <option value="รพ.ศรีนครินทร์ / ศูนย์หัวใจสิริกิติ์ฯ">รพ.ศรีนครินทร์ / ศูนย์หัวใจสิริกิติ์ฯ</option>
-                      <option value="ส่งต่อออกนอกเขตสุขภาพที่ 7">ส่งต่อออกนอกเขตสุขภาพที่ 7</option>
-                      <option value="ระบุโรงพยาบาลปลายทางเอง">ระบุโรงพยาบาลปลายทางเอง</option>
-                    </select>
-                    <input type="text" id="f-refer-hosp-other" class="inline-extra hidden" placeholder="พิมพ์ชื่อ รพ.ปลายทางที่ต้องการ">
+                    <input type="text" id="f-refer-hosp" value="ทุกโรงพยาบาลปลายทาง" placeholder="พิมพ์ชื่อ รพ. / จังหวัด / รหัส 5 หลัก หรือกด ▾">
+                    <div class="hint">เรียงจาก รพ.ปลายทางที่ รพ.นาคู ส่งต่อบ่อยที่สุดใน 3 ปีล่าสุด</div>
                   </div>
                   <div class="field">
                     <label for="f-refer-dx">เกณฑ์รหัสโรคที่ใช้จัดกลุ่มเคสส่งต่อ</label>
@@ -391,7 +393,8 @@
                   </div>
                   <div class="field">
                     <label for="f-clin-detail">ชื่อรายการ / เกณฑ์ค่าที่ต้องการ <span class="req">*</span></label>
-                    <input type="text" id="f-clin-detail" placeholder="เช่น ผล DTX/FBS > 300 หรือ < 70, ยาพ่นสูด, ผู้ป่วย DM ที่ยังไม่คัดกรองตา/เท้า">
+                    <input type="text" id="f-clin-detail" placeholder="พิมพ์ค้นหาชื่อแล็บ/ยาจาก HOSxP หรือกด ▾ เลือกหลายรายการ (พิมพ์เกณฑ์เองได้)">
+                    <div class="hint" id="clin-detail-hint">ค้นหาจากรายการแล็บ (416 รายการ) หรือรายการยา (420 รายการ) ตามหัวข้อที่เลือก และพิมพ์เงื่อนไขค่าเพิ่มเองได้</div>
                   </div>
                 </div>
               </div>
@@ -451,7 +454,10 @@
                   <div><div class="choice-title">คลินิกเฉพาะ / วอร์ด</div><div class="choice-desc">DM/HT, COPD, ระบุวอร์ด</div></div>
                 </label>
               </div>
-              <input type="text" id="f-clinic-detail" class="inline-extra hidden" placeholder="ระบุชื่อคลินิกหรือหอผู้ป่วย เช่น คลินิกเบาหวาน, คลินิก COPD/Asthma, หอผู้ป่วยชาย/หญิง">
+              <div id="clinic-detail-wrap" class="inline-extra hidden">
+                <input type="text" id="f-clinic-detail" placeholder="พิมพ์ค้นหา หรือกด ▾ เลือกคลินิกเฉพาะ (31 แห่ง) / หอผู้ป่วย (3 วอร์ด)">
+                <div class="hint">เลือกได้หลายคลินิกหรือหอผู้ป่วยพร้อมกัน หรือพิมพ์ระบุเองได้</div>
+              </div>
 
               <!-- Smart IPD Date Basis (shown only when IPD is checked) -->
               <div id="ipd-basis-panel" class="sub-panel hidden" style="margin-top:10px;">
@@ -528,7 +534,10 @@
                   </div>
                 </label>
               </div>
-              <input type="text" id="f-area-detail" class="inline-extra hidden" placeholder="ระบุตำบลหรือหมู่บ้านที่ต้องการ เช่น ต.บ่อแก้ว หมู่ 1-5">
+              <div id="area-detail-wrap" class="inline-extra hidden">
+                <input type="text" id="f-area-detail" placeholder="พิมพ์ค้นหา หรือกด ▾ เลือกตำบล / หมู่บ้าน อ.นาคู (เลือกได้หลายพื้นที่)">
+                <div class="hint">มีครบ 5 ตำบล อ.นาคู และ 7 หมู่บ้านเขตรับผิดชอบ รพ.นาคู หรือพิมพ์ระบุพื้นที่อื่นเองได้</div>
+              </div>
             </div>
 
             <!-- ICD-10 -->
@@ -552,8 +561,15 @@
 
             <div class="field" id="icd-input-wrap">
               <label for="f-icd-codes">รหัสโรคที่ต้องการ <span class="req">*</span></label>
-              <input type="text" id="f-icd-codes" placeholder="เช่น J449, J459 หรือช่วง E10-E14">
-              <div class="hint" id="icd-helper">พิมพ์คั่นด้วยเครื่องหมายจุลภาค (,) หรือระบุช่วงด้วยขีด (-)</div>
+              <input type="text" id="f-icd-codes" placeholder="พิมพ์ค้นหาด้วยรหัส (J449), ชื่อไทย (หืด, เบาหวาน), ชื่ออังกฤษ (COPD) หรือกด ▾">
+              <div class="chip-row" id="icd-quick-chips">
+                <button type="button" class="chip-btn" data-icd-add="E10-E14">เบาหวาน (E10-E14)</button>
+                <button type="button" class="chip-btn" data-icd-add="I10">ความดัน (I10)</button>
+                <button type="button" class="chip-btn" data-icd-add="J449">COPD (J449)</button>
+                <button type="button" class="chip-btn" data-icd-add="J459">หืด (J459)</button>
+                <button type="button" class="chip-btn" data-icd-add="N181-N189">ไตเรื้อรัง (N18)</button>
+              </div>
+              <div class="hint" id="icd-helper">ค้นหาจาก 4,602 รหัสโรคที่ใช้จริงใน รพ.นาคู เลือกได้หลายรหัสเป็นแท็ก หรือพิมพ์ช่วงรหัสเช่น E10-E14 แล้วกด Enter</div>
             </div>
             <div class="field" id="icd-match-wrap">
               <label for="f-icd-match">ลักษณะการจับคู่รหัสโรค</label>
@@ -565,7 +581,12 @@
             </div>
             <div class="field full">
               <label for="f-icd-exclude">รหัสโรคที่ต้องการตัดออก (Exclude) <span class="opt-tag">(ไม่บังคับ)</span></label>
-              <input type="text" id="f-icd-exclude" placeholder="เช่น Z00-Z99 (ตัดตรวจสุขภาพ/นัดรับยา), O80 (คลอดปกติ)">
+              <input type="text" id="f-icd-exclude" placeholder="พิมพ์ค้นหารหัสโรคที่ต้องการตัดออก หรือพิมพ์ช่วงเช่น Z00-Z99 แล้วกด Enter">
+              <div class="chip-row" id="icd-excl-chips">
+                <button type="button" class="chip-btn" data-excl-add="Z00-Z99">ตัดกลุ่ม Z ทั้งหมด (Z00-Z99)</button>
+                <button type="button" class="chip-btn" data-excl-add="Z480">ตัดล้างแผล (Z480)</button>
+                <button type="button" class="chip-btn" data-excl-add="O80">ตัดคลอดปกติ (O80)</button>
+              </div>
             </div>
 
             <!-- Demographics & Entitlement -->
@@ -593,15 +614,8 @@
             </div>
             <div class="field">
               <label for="f-pttype">สิทธิการรักษา</label>
-              <select id="f-pttype">
-                <option value="ทุกสิทธิการรักษา">ทุกสิทธิการรักษา</option>
-                <option value="เฉพาะสิทธิบัตรทอง (UC)">เฉพาะสิทธิบัตรทอง (UC)</option>
-                <option value="เฉพาะสิทธิข้าราชการ / อปท.">เฉพาะสิทธิข้าราชการ / อปท.</option>
-                <option value="เฉพาะสิทธิประกันสังคม">เฉพาะสิทธิประกันสังคม</option>
-                <option value="เฉพาะชำระเงินเอง / ต่างด้าว">เฉพาะชำระเงินเอง / ต่างด้าว</option>
-                <option value="ระบุกลุ่มสิทธิเอง">ระบุกลุ่มสิทธิเอง</option>
-              </select>
-              <input type="text" id="f-pttype-custom" class="inline-extra hidden" placeholder="ระบุชื่อสิทธิหรือรหัสสิทธิ เช่น UC ในเขต, พรบ., กทม.">
+              <input type="text" id="f-pttype" value="ทุกสิทธิการรักษา" placeholder="พิมพ์ค้นหาชื่อสิทธิ / รหัสสิทธิ HOSxP หรือกด ▾">
+              <div class="hint">เลือกกลุ่มสิทธิหลัก หรือค้นหาจาก 66 สิทธิการรักษาใช้งานจริงใน HOSxP</div>
             </div>
             <div class="field">
               <label for="f-vital">สถานะการมีชีวิต</label>
@@ -710,11 +724,11 @@
           <div class="grid" style="margin-top:16px;">
             <div class="field">
               <label for="f-approver-name">ชื่อหัวหน้าหน่วยงาน / ผู้อนุมัติ <span class="req hidden" id="req-approver-1">*</span> <span class="opt-tag" id="opt-approver-1">(ไม่บังคับสำหรับยอดสรุป)</span></label>
-              <input type="text" id="f-approver-name" placeholder="ระบุชื่อ-สกุลหัวหน้ากลุ่มงาน/หัวหน้าฝ่าย">
+              <input type="text" id="f-approver-name" placeholder="พิมพ์ค้นหาชื่อหัวหน้า (หลังปลดล็อกรหัส รพ.) หรือพิมพ์ระบุเอง">
             </div>
             <div class="field">
               <label for="f-approver-pos">ตำแหน่งผู้อนุมัติ <span class="req hidden" id="req-approver-2">*</span> <span class="opt-tag" id="opt-approver-2">(ไม่บังคับสำหรับยอดสรุป)</span></label>
-              <input type="text" id="f-approver-pos" placeholder="เช่น หัวหน้ากลุ่มงานบริการด้านปฐมภูมิและองค์รวม">
+              <input type="text" id="f-approver-pos" placeholder="พิมพ์ค้นหา หรือกด ▾ เลือกตำแหน่งผู้อนุมัติ">
             </div>
           </div>
 
@@ -904,10 +918,11 @@
   <div class="toast" id="toast"></div>
 
   <footer>
-    โรงพยาบาลนาคู จังหวัดกาฬสินธุ์ • ระบบยื่นคำขอข้อมูลและติดตามสถานะออนไลน์ (v2.0) • ไม่มีข้อมูลผู้ป่วยเก็บอยู่บนหน้าเว็บ
+    โรงพยาบาลนาคู จังหวัดกาฬสินธุ์ • ระบบยื่นคำขอข้อมูลและติดตามสถานะออนไลน์ (v3.0) • ค้นหาข้อมูลอ้างอิงจาก HOSxP ในตัว • ไม่มีข้อมูลผู้ป่วยเก็บอยู่บนหน้าเว็บ
   </footer>
 
   <script src="config.js"></script>
+  <script src="combobox.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

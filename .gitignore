@@ -1,0 +1,8 @@
+# Never commit private staff exports or secrets to public GitHub Pages repo
+*private*
+*staff_directory*
+*.secret*
+.env
+.env.*
+__pycache__/
+*.pyc

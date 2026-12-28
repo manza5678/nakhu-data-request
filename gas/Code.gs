@@ -1,14 +1,17 @@
 /**
- * Nakhu Hospital Data Request Portal v2.0 - Google Apps Script Backend
- * Storage: Google Sheets (Requests + AuditLog)
+ * Nakhu Hospital Data Request Portal v3.0 - Google Apps Script Backend
+ * Storage: Google Sheets (Requests + AuditLog + StaffDirectory)
  * Notification: OpenBot Signed Webhook (HMAC-SHA256)
- * Privacy: No HOSxP patient data is ever stored here; public endpoints hide requester phone, email, delivery_contact & approver info.
+ * Privacy: No HOSxP patient data or loginname is ever stored here;
+ *          public endpoints hide requester phone, email, delivery_contact & approver info;
+ *          StaffDirectory requires Hospital Staff Passcode (SHA-256 hash in ScriptProperties).
  */
 
 const CONFIG = {
   SPREADSHEET_ID: '1pQ9gWkGBxoxsGPJo_FWIntEsQ-iOgeXpTlwTOBzbH64',
   REQUESTS_SHEET: 'Requests',
   AUDIT_SHEET: 'AuditLog',
+  STAFF_SHEET: 'StaffDirectory',
   DEFAULT_WEBHOOK_URL: 'https://signal.openbot.run/v1/webhooks/91850758-3a6f-4cd4-90da-323f737143ed',
   WEBHOOK_EVENT_TYPE: 'data_request_created',
   TIMEZONE: 'Asia/Bangkok',
@@ -83,16 +86,28 @@ const AUDIT_HEADERS = [
   'note'
 ];
 
+const STAFF_HEADERS = [
+  'full_name',
+  'position',
+  'department',
+  'phone',
+  'delivery_channel',
+  'delivery_contact',
+  'active',
+  'updated_at'
+];
+
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('ระบบขอข้อมูล รพ.นาคู')
-    .addItem('1. ตั้งค่า / อัปเดตโครงสร้างชีต (Setup Sheets v2)', 'setupSheets')
+    .addItem('1. ตั้งค่า / อัปเดตโครงสร้างชีต (Setup Sheets v3)', 'setupSheets')
     .addSeparator()
     .addItem('2. ตั้งค่า OpenBot Webhook Secret', 'promptWebhookSecret')
     .addItem('3. ตั้งค่า Admin PIN (สำหรับหน้าเว็บผู้ดูแล)', 'promptAdminPin')
+    .addItem('4. ตั้งค่ารหัสกลาง รพ. (สำหรับค้นรายชื่อเจ้าหน้าที่)', 'promptStaffPasscode')
     .addSeparator()
-    .addItem('4. ทดสอบส่ง Webhook เข้า OpenBot', 'testWebhookFromMenu')
-    .addItem('5. ตรวจสถานะการตั้งค่าระบบ', 'showSystemStatus')
+    .addItem('5. ทดสอบส่ง Webhook เข้า OpenBot', 'testWebhookFromMenu')
+    .addItem('6. ตรวจสถานะการตั้งค่าระบบ', 'showSystemStatus')
     .addToUi();
 }
 
@@ -100,6 +115,7 @@ function setupSheets() {
   const ss = getSpreadsheet_();
   const reqSheet = getOrCreateSheet_(ss, CONFIG.REQUESTS_SHEET, REQUEST_HEADERS);
   const auditSheet = getOrCreateSheet_(ss, CONFIG.AUDIT_SHEET, AUDIT_HEADERS);
+  const staffSheet = getOrCreateSheet_(ss, CONFIG.STAFF_SHEET, STAFF_HEADERS);
 
   // Format Requests sheet
   reqSheet.setFrozenRows(1);
@@ -147,6 +163,22 @@ function setupSheets() {
   auditSheet.setColumnWidth(6, 150);
   auditSheet.setColumnWidth(7, 320);
 
+  // Format StaffDirectory sheet (private backend only; phone column formatted as plain text)
+  staffSheet.setFrozenRows(1);
+  staffSheet.getRange(1, 1, 1, STAFF_HEADERS.length)
+    .setBackground('#0f766e').setFontColor('#ffffff').setFontWeight('bold');
+  staffSheet.setRowHeight(1, 30);
+  staffSheet.setColumnWidth(1, 210);
+  staffSheet.setColumnWidth(2, 185);
+  staffSheet.setColumnWidth(3, 240);
+  staffSheet.setColumnWidth(4, 130);
+  staffSheet.setColumnWidth(5, 145);
+  staffSheet.setColumnWidth(6, 195);
+  staffSheet.setColumnWidth(7, 70);
+  staffSheet.setColumnWidth(8, 165);
+  staffSheet.getRange('D2:D2000').setNumberFormat('@');
+  staffSheet.getRange('F2:F2000').setNumberFormat('@');
+
   // Ensure default webhook URL is saved in ScriptProperties if absent
   const props = PropertiesService.getScriptProperties();
   if (!props.getProperty('OPENBOT_WEBHOOK_URL')) {
@@ -169,9 +201,9 @@ function setupSheets() {
   });
 
   try {
-    SpreadsheetApp.getUi().alert('อัปเดตโครงสร้างชีต Requests (v2.0 - 49 คอลัมน์) และ AuditLog เรียบร้อยแล้วครับ');
+    SpreadsheetApp.getUi().alert('อัปเดตโครงสร้างชีต Requests (49 คอลัมน์), AuditLog และ StaffDirectory (v3.0) เรียบร้อยแล้วครับ');
   } catch (e) {}
-  return { ok: true, columns: REQUEST_HEADERS.length };
+  return { ok: true, columns: REQUEST_HEADERS.length, staff_columns: STAFF_HEADERS.length };
 }
 
 function getOrCreateSheet_(ss, name, headers) {
@@ -238,19 +270,42 @@ function promptAdminPin() {
   ui.alert('ตั้งค่า Admin PIN เรียบร้อยแล้วครับ สามารถใช้ปลดล็อกแท็บผู้ดูแลบนหน้าเว็บได้ทันที');
 }
 
+function promptStaffPasscode() {
+  const ui = SpreadsheetApp.getUi();
+  const res = ui.prompt(
+    'ตั้งค่ารหัสกลาง รพ. (สำหรับค้นรายชื่อเจ้าหน้าที่)',
+    'กรอกรหัสกลางที่ต้องการแจกให้เจ้าหน้าที่ รพ.นาคู ใช้ปลดล็อกช่องค้นหารายชื่อบนหน้าเว็บ (อย่างน้อย 4 ตัวอักษร ระบบเก็บเฉพาะค่าแฮช SHA-256):',
+    ui.ButtonSet.OK_CANCEL
+  );
+  if (res.getSelectedButton() !== ui.Button.OK) return;
+  const code = (res.getResponseText() || '').trim();
+  if (code.length < 4) {
+    ui.alert('กรุณาตั้งรหัสกลางอย่างน้อย 4 ตัวอักษรครับ');
+    return;
+  }
+  const hash = sha256Hex_('nakhu-staff-v1:' + code);
+  PropertiesService.getScriptProperties().setProperty('STAFF_PASSCODE_HASH', hash);
+  ui.alert('บันทึกรหัสกลาง รพ. เรียบร้อยแล้วครับ เจ้าหน้าที่สามารถใช้รหัสนี้ปลดล็อกช่องค้นหาชื่อ-สกุลบนหน้าเว็บได้ทันที');
+}
+
 function showSystemStatus() {
   const ui = SpreadsheetApp.getUi();
   const props = PropertiesService.getScriptProperties();
   const url = props.getProperty('OPENBOT_WEBHOOK_URL') || CONFIG.DEFAULT_WEBHOOK_URL;
   const hasSecret = Boolean((props.getProperty('OPENBOT_WEBHOOK_SECRET') || '').trim());
   const hasPin = Boolean((props.getProperty('ADMIN_PIN_HASH') || '').trim());
+  const hasStaffCode = Boolean((props.getProperty('STAFF_PASSCODE_HASH') || '').trim());
   const ss = getSpreadsheet_();
   const reqSheet = ss.getSheetByName(CONFIG.REQUESTS_SHEET);
+  const staffSheet = ss.getSheetByName(CONFIG.STAFF_SHEET);
   const count = reqSheet ? Math.max(0, reqSheet.getLastRow() - 1) : 0;
+  const staffCount = staffSheet ? Math.max(0, staffSheet.getLastRow() - 1) : 0;
 
   ui.alert(
-    'สถานะระบบขอข้อมูล รพ.นาคู (v2.0)\n\n' +
+    'สถานะระบบขอข้อมูล รพ.นาคู (v3.0)\n\n' +
     '• จำนวนคำขอในระบบ: ' + count + ' รายการ\n' +
+    '• จำนวนรายชื่อเจ้าหน้าที่ (StaffDirectory): ' + staffCount + ' รายชื่อ\n' +
+    '• รหัสกลาง รพ. (ค้นรายชื่อ): ' + (hasStaffCode ? 'ตั้งค่าแล้ว (พร้อมปลดล็อกบนเว็บ)' : 'ยังไม่ตั้งค่า (กดเมนูข้อ 4)') + '\n' +
     '• Webhook URL: ' + url + '\n' +
     '• Webhook Secret: ' + (hasSecret ? 'ตั้งค่าแล้ว (พร้อมส่งแจ้งเตือน)' : 'ยังไม่ตั้งค่า (กดเมนูข้อ 2)') + '\n' +
     '• Web Admin PIN: ' + (hasPin ? 'ตั้งค่าแล้ว' : 'ยังไม่ตั้งค่า (ไม่บังคับ หากสั่งอนุมัติผ่านแชต OpenBot อย่างเดียว)')
@@ -319,12 +374,17 @@ function doGet(e) {
 
     if (action === 'ping') {
       const props = PropertiesService.getScriptProperties();
+      const ss = getSpreadsheet_();
+      const staffSheet = ss.getSheetByName(CONFIG.STAFF_SHEET);
+      const staffCount = staffSheet ? Math.max(0, staffSheet.getLastRow() - 1) : 0;
       return jsonOut_({
         ok: true,
         service: 'nakhu-data-request',
-        version: '2.0.0',
+        version: '3.0.0',
         webhook_configured: Boolean((props.getProperty('OPENBOT_WEBHOOK_SECRET') || '').trim()),
         admin_pin_configured: Boolean((props.getProperty('ADMIN_PIN_HASH') || '').trim()),
+        staff_passcode_configured: Boolean((props.getProperty('STAFF_PASSCODE_HASH') || '').trim()),
+        staff_count: staffCount,
         server_time: formatThaiIso_(new Date())
       });
     }
@@ -392,6 +452,12 @@ function doPost(e) {
 
     if (action === 'create') {
       return jsonOut_(handleCreateRequest_(body));
+    }
+    if (action === 'staff_directory') {
+      return jsonOut_(handleStaffDirectory_(body));
+    }
+    if (action === 'sync_staff') {
+      return jsonOut_(handleSyncStaff_(body));
     }
     if (action === 'admin_verify') {
       return jsonOut_(handleAdminVerify_(body));
@@ -555,8 +621,15 @@ function handleCreateRequest_(body) {
       '',
       'pending',
       record.requester_name,
-      'ยื่นคำขอใหม่ผ่านหน้าเว็บ (v2.0)'
+      'ยื่นคำขอใหม่ผ่านหน้าเว็บ (v3.0)'
     ]);
+
+    // If requester unlocked with valid Hospital Staff Passcode, auto-save/update their contact in StaffDirectory
+    if (verifyStaffPasscode_(body.staff_passcode)) {
+      try {
+        learnStaffContact_(ss, record, nowStr);
+      } catch (e) {}
+    }
 
     // Send signed webhook to OpenBot
     const webhookStatus = sendOpenBotWebhook_(record);
@@ -574,6 +647,180 @@ function handleCreateRequest_(body) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function verifyStaffPasscode_(code) {
+  const clean = String(code || '').trim();
+  if (!clean) return false;
+  const props = PropertiesService.getScriptProperties();
+  const storedHash = (props.getProperty('STAFF_PASSCODE_HASH') || '').trim();
+  if (!storedHash) return false;
+  const candidate = sha256Hex_('nakhu-staff-v1:' + clean);
+  return constantTimeEqual_(candidate, storedHash);
+}
+
+function handleStaffDirectory_(body) {
+  const props = PropertiesService.getScriptProperties();
+  const storedHash = (props.getProperty('STAFF_PASSCODE_HASH') || '').trim();
+  if (!storedHash) {
+    return {
+      ok: false,
+      passcode_configured: false,
+      error: 'ยังไม่ได้ตั้งค่ารหัสกลาง รพ. ใน Google Sheets (ตั้งได้ที่เมนู "ระบบขอข้อมูล รพ.นาคู > 4. ตั้งค่ารหัสกลาง รพ.")'
+    };
+  }
+  const okCode = verifyStaffPasscode_(body.staff_passcode);
+  const okAdmin = !okCode && (body.admin_pin || body.auth) && verifyAdminAuth_(body, 'staff_directory', '', '').ok;
+  if (!okCode && !okAdmin) {
+    return { ok: false, passcode_configured: true, error: 'รหัสกลาง รพ. ไม่ถูกต้อง' };
+  }
+  const items = readStaffDirectory_();
+  return {
+    ok: true,
+    count: items.length,
+    items: items
+  };
+}
+
+function handleSyncStaff_(body) {
+  const authRes = verifyAdminAuth_(body, 'sync_staff', '', '');
+  if (!authRes.ok) return authRes;
+  const incoming = Array.isArray(body.items) ? body.items : [];
+  if (!incoming.length) return { ok: false, error: 'ไม่พบรายการเจ้าหน้าที่สำหรับซิงก์' };
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getSpreadsheet_();
+    const sheet = getOrCreateSheet_(ss, CONFIG.STAFF_SHEET, STAFF_HEADERS);
+    const existingMap = {};
+    const lastRow = sheet.getLastRow();
+    if (lastRow >= 2) {
+      const rows = sheet.getRange(2, 1, lastRow - 1, STAFF_HEADERS.length).getValues();
+      for (var i = 0; i < rows.length; i++) {
+        const name = cleanStr_(rows[i][0]);
+        if (!name) continue;
+        existingMap[name.toLowerCase()] = {
+          rowIdx: i + 2,
+          phone: cleanStr_(rows[i][3]),
+          delivery_channel: cleanStr_(rows[i][4]),
+          delivery_contact: cleanStr_(rows[i][5])
+        };
+      }
+    }
+
+    const nowStr = formatThaiIso_(new Date());
+    let added = 0;
+    let updated = 0;
+    const toAppend = [];
+
+    for (var j = 0; j < incoming.length; j++) {
+      const it = incoming[j] || {};
+      const fullName = cleanStr_(it.full_name, 160);
+      if (!fullName) continue;
+      const pos = cleanStr_(it.position, 160);
+      const dept = cleanStr_(it.department, 200);
+      const key = fullName.toLowerCase();
+      if (existingMap[key]) {
+        const ex = existingMap[key];
+        // Preserve existing phone & delivery contact stored in Sheets
+        sheet.getRange(ex.rowIdx, 2, 1, 2).setValues([[pos || '', dept || '']]);
+        sheet.getRange(ex.rowIdx, 7, 1, 2).setValues([['Y', nowStr]]);
+        updated++;
+      } else {
+        toAppend.push([
+          fullName,
+          pos,
+          dept,
+          cleanStr_(it.phone, 60),
+          cleanStr_(it.delivery_channel, 80),
+          cleanStr_(it.delivery_contact, 220),
+          'Y',
+          nowStr
+        ]);
+        added++;
+      }
+    }
+
+    if (toAppend.length) {
+      const startRow = sheet.getLastRow() + 1;
+      sheet.getRange(startRow, 1, toAppend.length, STAFF_HEADERS.length).setValues(toAppend);
+      sheet.getRange(startRow, 4, toAppend.length, 1).setNumberFormat('@');
+      sheet.getRange(startRow, 6, toAppend.length, 1).setNumberFormat('@');
+    }
+
+    return { ok: true, added: added, updated: updated, total: Math.max(0, sheet.getLastRow() - 1) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function readStaffDirectory_() {
+  const ss = getSpreadsheet_();
+  const sheet = ss.getSheetByName(CONFIG.STAFF_SHEET);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const values = sheet.getRange(2, 1, sheet.getLastRow() - 1, STAFF_HEADERS.length).getValues();
+  const list = [];
+  for (var i = 0; i < values.length; i++) {
+    const fullName = cleanStr_(values[i][0]);
+    const active = cleanStr_(values[i][6] || 'Y').toUpperCase();
+    if (!fullName || active === 'N') continue;
+    list.push({
+      full_name: fullName,
+      position: cleanStr_(values[i][1]),
+      department: cleanStr_(values[i][2]),
+      phone: cleanStr_(values[i][3]),
+      delivery_channel: cleanStr_(values[i][4]),
+      delivery_contact: cleanStr_(values[i][5])
+    });
+  }
+  return list;
+}
+
+function learnStaffContact_(ss, record, nowStr) {
+  const sheet = ss.getSheetByName(CONFIG.STAFF_SHEET);
+  if (!sheet || !record.requester_name) return;
+  const targetKey = record.requester_name.toLowerCase();
+  const lastRow = sheet.getLastRow();
+  if (lastRow >= 2) {
+    const values = sheet.getRange(2, 1, lastRow - 1, STAFF_HEADERS.length).getValues();
+    for (var i = 0; i < values.length; i++) {
+      if (cleanStr_(values[i][0]).toLowerCase() === targetKey) {
+        const rowIdx = i + 2;
+        if (record.requester_position && !cleanStr_(values[i][1])) {
+          sheet.getRange(rowIdx, 2).setValue(record.requester_position);
+        }
+        if (record.department && !cleanStr_(values[i][2])) {
+          sheet.getRange(rowIdx, 3).setValue(record.department);
+        }
+        if (record.phone) {
+          sheet.getRange(rowIdx, 4).setNumberFormat('@').setValue(record.phone);
+        }
+        if (record.delivery_channel) {
+          sheet.getRange(rowIdx, 5).setValue(record.delivery_channel);
+        }
+        if (record.delivery_contact) {
+          sheet.getRange(rowIdx, 6).setNumberFormat('@').setValue(record.delivery_contact);
+        }
+        sheet.getRange(rowIdx, 8).setValue(nowStr);
+        return;
+      }
+    }
+  }
+  // If valid hospital staff member was not in directory yet, append for future lookup
+  sheet.appendRow([
+    record.requester_name,
+    record.requester_position,
+    record.department,
+    record.phone,
+    record.delivery_channel,
+    record.delivery_contact,
+    'Y',
+    nowStr
+  ]);
+  const r = sheet.getLastRow();
+  sheet.getRange(r, 4).setNumberFormat('@').setValue(record.phone);
+  if (record.delivery_contact) sheet.getRange(r, 6).setNumberFormat('@').setValue(record.delivery_contact);
 }
 
 function handleAdminVerify_(body) {
