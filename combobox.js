@@ -341,10 +341,11 @@
           }
           if (!ok) continue;
 
-          // Score: exact code > code prefix > label prefix > order in source (already frequency-sorted!)
+          // Score: exact code > code prefix > source frequency order for text matches (with mild prefix preference when preserveOrder is false)
           let score = 0;
           if (it._codeNorm && it._codeNorm === qNoDot) score = 1000;
           else if (it._codeNorm && it._codeNorm.startsWith(qNoDot)) score = 700;
+          else if (this.opts.preserveOrder) score = 200;
           else if (it._labelNorm.startsWith(q)) score = 500;
           else if (it._labelNorm.includes(q)) score = 200;
           else score = 50;

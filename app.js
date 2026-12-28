@@ -261,6 +261,7 @@
 
     cb.icdCodes = new window.NakhuCombobox($('f-icd-codes'), {
       mode: 'multi',
+      preserveOrder: true,
       normalizeTag: normalizeIcdTag,
       footerHint: 'ค้นได้ทั้งรหัส (J449) ชื่อไทย (หืด/เบาหวาน) ชื่ออังกฤษ (COPD) หรือพิมพ์ช่วง E10-E14 แล้วกด Enter',
       onChange: () => { updateIcdState(); updateLiveSummary(); }
@@ -268,6 +269,7 @@
 
     cb.icdExclude = new window.NakhuCombobox($('f-icd-exclude'), {
       mode: 'multi',
+      preserveOrder: true,
       normalizeTag: normalizeIcdTag,
       footerHint: 'เลือกโรคที่ต้องการตัดออก หรือพิมพ์ช่วงเช่น Z00-Z99 แล้วกด Enter',
       onChange: () => updateLiveSummary()
