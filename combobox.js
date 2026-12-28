@@ -357,7 +357,18 @@
         this.filtered = scored.slice(0, this.opts.maxResults).map((x) => x.it);
       }
 
-      this.activeIdx = this.filtered.length ? 0 : -1;
+      this._customVal = '';
+      const typed = this.searchInput.value.trim();
+      if (this.opts.mode === 'multi' && this.opts.allowFreeText && typed) {
+        const cleaned = this.opts.normalizeTag ? this.opts.normalizeTag(typed) : typed;
+        const exactExists = this.filtered.some((it) => it.value.toLowerCase() === cleaned.toLowerCase());
+        if (!exactExists && cleaned) {
+          this._customVal = cleaned;
+        }
+      }
+
+      const navCount = this.filtered.length + (this._customVal ? 1 : 0);
+      this.activeIdx = navCount ? 0 : -1;
       this._renderMenu(tokens);
     }
 
@@ -370,12 +381,11 @@
       if (!this.items.length && this.opts.footerHint) {
         html = `<div class="cb-empty">${escapeHtml(this.opts.footerHint)}</div>`;
       } else if (!this.filtered.length) {
-        const typed = this.searchInput.value.trim();
         html = `<div class="cb-empty">${escapeHtml(this.opts.emptyText)}</div>`;
-        if (this.opts.mode === 'multi' && this.opts.allowFreeText && typed) {
-          const previewVal = this.opts.normalizeTag ? this.opts.normalizeTag(typed) : typed;
-          html += `<button type="button" class="cb-option cb-add-custom" data-custom-val="${escapeHtml(previewVal)}">
-            <div class="cb-opt-main"><strong>+ เพิ่มค่าที่พิมพ์เอง:</strong> <span class="cb-code">${escapeHtml(previewVal)}</span></div>
+        if (this._customVal) {
+          const isAct = this.activeIdx === 0;
+          html += `<button type="button" class="cb-option cb-add-custom${isAct ? ' active' : ''}" data-cb-idx="0" data-custom-val="${escapeHtml(this._customVal)}">
+            <div class="cb-opt-main"><strong>+ เพิ่มค่าที่พิมพ์เอง:</strong> <span class="cb-code">${escapeHtml(this._customVal)}</span></div>
             <div class="cb-opt-sub">กด Enter หรือคลิกที่นี่เพื่อเพิ่มเป็นแท็ก</div>
           </button>`;
         }
@@ -396,16 +406,14 @@
           </div>`;
         }).join('');
 
-        // In multi mode, if typed text is a range or custom string not exactly matched, offer quick "+ เพิ่มเอง" at top/bottom
-        const typed = this.searchInput.value.trim();
-        if (this.opts.mode === 'multi' && this.opts.allowFreeText && typed) {
-          const cleaned = this.opts.normalizeTag ? this.opts.normalizeTag(typed) : typed;
-          const exactExists = this.filtered.some((it) => it.value.toLowerCase() === cleaned.toLowerCase());
-          if (!exactExists && cleaned) {
-            html += `<div class="cb-option cb-add-custom" data-custom-val="${escapeHtml(cleaned)}">
-              <div class="cb-opt-main"><strong>+ เพิ่มค่าที่พิมพ์เอง:</strong> <span class="cb-code">${escapeHtml(cleaned)}</span></div>
-            </div>`;
-          }
+        // In multi mode, if typed text is a range/prefix/custom string not exactly matched, offer keyboard-selectable "+ เพิ่มค่าที่พิมพ์เอง"
+        if (this._customVal) {
+          const customIdx = this.filtered.length;
+          const isAct = this.activeIdx === customIdx;
+          html += `<div class="cb-option cb-add-custom${isAct ? ' active' : ''}" role="option" data-cb-idx="${customIdx}" data-custom-val="${escapeHtml(this._customVal)}">
+            <div class="cb-opt-main"><strong>+ เพิ่มค่าที่พิมพ์เอง:</strong> <span class="cb-code">${escapeHtml(this._customVal)}</span></div>
+            <div class="cb-opt-sub">คลิกที่นี่ หรือกดปุ่มลูกศร ▴/▾ เลือกแล้วกด Enter</div>
+          </div>`;
         }
       }
 
@@ -427,6 +435,12 @@
     }
 
     _pickIndex(idx) {
+      if (this.opts.mode === 'multi' && idx === this.filtered.length && this._customVal) {
+        this.addTag(this._customVal, null, false);
+        this._filterAndRender('');
+        this.searchInput.focus();
+        return;
+      }
       const it = this.filtered[idx];
       if (!it) return;
       if (this.opts.mode === 'single') {
@@ -451,9 +465,18 @@
           this._suppressNextFocus = false;
           return;
         }
-        // In single mode, when clicking an already-filled default input, show full list so user can browse easily
+        // In single mode, when clicking an already-filled input, show full list & select text so typing immediately replaces instead of appending
         const showAll = this.opts.mode === 'single';
         this.open(showAll);
+        if (showAll && this.input.value) {
+          setTimeout(() => {
+            try {
+              if (document.activeElement === this.searchInput && this.input.value) {
+                this.searchInput.select();
+              }
+            } catch (e) {}
+          }, 0);
+        }
       });
 
       this.searchInput.addEventListener('input', () => {
@@ -475,31 +498,38 @@
       });
 
       this.searchInput.addEventListener('keydown', (e) => {
+        const navCount = this.filtered.length + (this._customVal ? 1 : 0);
         if (e.key === 'ArrowDown') {
           e.preventDefault();
           if (!this.isOpen) { this.open(false); return; }
-          if (this.filtered.length) {
-            this.activeIdx = (this.activeIdx + 1) % this.filtered.length;
+          if (navCount) {
+            this.activeIdx = (this.activeIdx + 1) % navCount;
             this._highlightActiveOption();
           }
         } else if (e.key === 'ArrowUp') {
           e.preventDefault();
           if (!this.isOpen) { this.open(false); return; }
-          if (this.filtered.length) {
-            this.activeIdx = (this.activeIdx - 1 + this.filtered.length) % this.filtered.length;
+          if (navCount) {
+            this.activeIdx = (this.activeIdx - 1 + navCount) % navCount;
             this._highlightActiveOption();
           }
         } else if (e.key === 'Enter') {
-          if (this.isOpen && this.activeIdx >= 0 && this.filtered[this.activeIdx]) {
-            e.preventDefault();
+          // Never allow Enter inside a combobox to accidentally submit the parent form
+          e.preventDefault();
+          if (this.isOpen && this.activeIdx >= 0 && this.activeIdx < navCount) {
             this._pickIndex(this.activeIdx);
           } else if (this.opts.mode === 'multi' && this.searchInput.value.trim()) {
-            e.preventDefault();
             this.addTag(this.searchInput.value.trim(), null, false);
             this._filterAndRender('');
+          } else if (this.opts.mode === 'single') {
+            this.close();
+            this._emitChange();
           }
         } else if (e.key === 'Escape') {
-          this.close();
+          if (this.isOpen) {
+            e.stopPropagation();
+            this.close();
+          }
         } else if (e.key === 'Backspace' && this.opts.mode === 'multi' && !this.searchInput.value && this.tags.length) {
           this.removeTag(this.tags.length - 1);
         }

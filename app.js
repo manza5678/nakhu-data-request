@@ -1,4 +1,4 @@
-/* Nakhu Hospital Data Request Portal v4.0 - Mandatory HOSxP Login + Searchable Lookups */
+/* Nakhu Hospital Data Request Portal v4.1 - Mandatory HOSxP Login + Zero-PIN HOSxP Admin + Searchable Lookups */
 (function () {
   'use strict';
 
@@ -28,6 +28,8 @@
   let cachedPublicItems = [];
   let cachedAdminItems = [];
   let currentAdminPin = sessionStorage.getItem('nakhu_admin_pin') || '';
+  let backendAdminPinConfigured = false;
+  let filterMineOnly = false;
   let currentSessionToken = '';
   let currentUser = null;
   let pendingTrackId = '';
@@ -36,6 +38,7 @@
   let lookupsLoaded = false;
   let activeAdminReqId = '';
   let lastReceiptId = '';
+  let dynamicDatePresets = {};
 
   const cb = {};
 
@@ -126,15 +129,22 @@
     });
   }
 
+  function isCurrentUserAdmin() {
+    return Boolean((currentUser && currentUser.is_admin) || currentAdminPin);
+  }
+
   window.switchTab = function switchTab(tab) {
     if (!currentSessionToken) return;
+    if (tab === 'admin' && $('tab-btn-admin').classList.contains('hidden')) {
+      tab = 'request';
+    }
     ['request', 'track', 'admin'].forEach((t) => {
       $('view-' + t).classList.toggle('active', t === tab);
       $('tab-btn-' + t).classList.toggle('active', t === tab);
     });
     if (tab === 'track') {
       loadPublicRequests();
-    } else if (tab === 'admin' && currentAdminPin) {
+    } else if (tab === 'admin' && isCurrentUserAdmin()) {
       loadAdminRequests();
     }
   };
@@ -177,6 +187,7 @@
     try {
       const data = await apiGet({ action: 'ping' });
       if (data && data.ok) {
+        backendAdminPinConfigured = Boolean(data.admin_pin_configured);
         if (dot) dot.className = 'conn-dot online';
         if (text) {
           text.textContent = data.webhook_configured
@@ -321,9 +332,25 @@
 
   function applyStaffMemberToRequester(st, silent) {
     if (!st) return;
-    if (st.full_name && cb.name) cb.name.setValue(st.full_name, true);
-    if (st.position && cb.position) cb.position.setValue(st.position, true);
-    if (st.department && cb.dept) cb.dept.setValue(st.department, true);
+    if (cb.name) cb.name.setValue(st.full_name || '', true);
+    if (cb.position) cb.position.setValue(st.position || '', true);
+    if (cb.dept) cb.dept.setValue(st.department || '', true);
+
+    const isSelf = Boolean(
+      currentUser &&
+      currentUser.full_name &&
+      st.full_name &&
+      st.full_name.trim().toLowerCase() === currentUser.full_name.trim().toLowerCase()
+    );
+    const nameHint = $('name-hint');
+    if (nameHint) {
+      nameHint.className = 'hint ok';
+      nameHint.textContent = isSelf
+        ? `✓ เติมชื่อบัญชี HOSxP ของคุณอัตโนมัติแล้ว (พิมพ์ค้นหาหรือกด ▾ จาก ${staffDirectory.length} รายชื่อหากยื่นขอแทนเพื่อนร่วมงาน)`
+        : `✓ กำลังยื่นคำขอแทน: ${st.full_name} (กดปุ่ม "ใช้ข้อมูลของฉัน" ด้านบนหากต้องการสลับกลับเป็นชื่อคุณ)`;
+    }
+
+    // Prevent data-pollution bug: never leave a previous person's phone or delivery contact when switching staff
     const phoneHint = $('phone-hint');
     if (st.phone) {
       if (cb.phone) cb.phone.setValue(st.phone, true);
@@ -332,17 +359,25 @@
         phoneHint.className = 'hint ok';
         phoneHint.textContent = '✓ เติมเบอร์โทรจากสมุดรายชื่อ รพ.นาคู ให้อัตโนมัติแล้ว';
       }
-    } else if (phoneHint) {
-      phoneHint.className = 'hint';
-      phoneHint.textContent = 'ยังไม่มีเบอร์ในสมุดรายชื่อ — กรอกครั้งนี้ระบบจะบันทึกไว้ให้เติมอัตโนมัติในรอบถัดไป';
+    } else {
+      if (cb.phone) cb.phone.clear(true);
+      else $('f-phone').value = '';
+      if (phoneHint) {
+        phoneHint.className = 'hint';
+        phoneHint.textContent = 'ยังไม่มีเบอร์ของรายชื่อนี้ในระบบ — กรอกครั้งนี้ระบบจะจำไว้เติมให้อัตโนมัติในรอบถัดไป';
+      }
     }
+
     if (st.delivery_channel) {
       setRadioValue('delivery_channel', st.delivery_channel);
       updateDeliveryChannelState();
+      $('f-delivery-contact').value = st.delivery_contact || '';
+    } else {
+      setRadioValue('delivery_channel', 'ส่งทาง LINE');
+      updateDeliveryChannelState();
+      $('f-delivery-contact').value = '';
     }
-    if (st.delivery_contact) {
-      $('f-delivery-contact').value = st.delivery_contact;
-    }
+
     updateLiveSummary();
     if (!silent) toast('เติมข้อมูลของ ' + st.full_name + ' เรียบร้อย');
   }
@@ -585,17 +620,41 @@
     $('main-nav-tabs').classList.remove('hidden');
     $('user-menu').classList.remove('hidden');
 
+    const isHosxpAdmin = Boolean(user && user.is_admin);
     const displayName = (user && user.full_name) || 'เจ้าหน้าที่ รพ.นาคู';
     const metaSub = [user && user.position, user && user.department].filter(Boolean).join(' • ');
-    $('top-user-name').textContent = '👤 ' + displayName;
-    $('top-user-name').title = metaSub || displayName;
-    $('logged-in-title').textContent = 'เข้าสู่ระบบในนาม: ' + displayName;
+    $('top-user-name').textContent = (isHosxpAdmin ? '👑 ' : '👤 ') + displayName + (isHosxpAdmin ? ' (Admin)' : '');
+    $('top-user-name').title = (isHosxpAdmin ? '[ผู้ดูแลระบบ] ' : '') + (metaSub || displayName);
+    $('logged-in-title').textContent = 'เข้าสู่ระบบในนาม: ' + displayName + (isHosxpAdmin ? ' • ผู้ดูแลระบบ' : '');
     $('logged-in-sub').textContent =
       (metaSub ? metaSub + ' • ' : '') +
       `ปลดล็อกสมุดรายชื่อ รพ.นาคู แล้ว (${staffDirectory.length.toLocaleString('th-TH')} รายชื่อ)`;
     $('name-hint').className = 'hint ok';
     $('name-hint').textContent =
       `✓ เติมชื่อบัญชี HOSxP ของคุณอัตโนมัติแล้ว (พิมพ์ค้นหาหรือกด ▾ จาก ${staffDirectory.length} รายชื่อหากยื่นขอแทนเพื่อนร่วมงาน)`;
+
+    // Configure Admin access: HOSxP Admin ('manza') gets instant zero-PIN access; regular staff don't see Admin tab
+    const urlWantsAdmin = new URLSearchParams(location.search).get('admin') === '1';
+    const showAdminTab = isHosxpAdmin || Boolean(currentAdminPin) || (urlWantsAdmin && backendAdminPinConfigured);
+    $('tab-btn-admin').classList.toggle('hidden', !showAdminTab);
+
+    if (isHosxpAdmin) {
+      $('admin-lock-card').classList.add('hidden');
+      $('admin-panel').classList.remove('hidden');
+      $('btn-admin-lock').classList.add('hidden');
+      $('admin-auth-badge').textContent = '👑 สิทธิ์ผู้ดูแล HOSxP (' + displayName + ')';
+      $('am-by').value = displayName + ' (ฝ่ายสารสนเทศ รพ.นาคู)';
+      loadAdminRequests(true);
+    } else if (currentAdminPin) {
+      $('admin-lock-card').classList.add('hidden');
+      $('admin-panel').classList.remove('hidden');
+      $('btn-admin-lock').classList.remove('hidden');
+      $('admin-auth-badge').textContent = '🔐 ปลดล็อกด้วย Admin PIN';
+    } else {
+      $('admin-panel').classList.add('hidden');
+      $('admin-lock-card').classList.remove('hidden');
+      $('admin-pending-pill').classList.add('hidden');
+    }
 
     loadHosxpLookups();
     renderRecentPhones();
@@ -608,9 +667,6 @@
       pendingTrackId = '';
       switchTab('track');
       setTimeout(() => openTrackModalById(targetId), 350);
-    } else if (currentAdminPin) {
-      $('admin-lock-card').classList.add('hidden');
-      $('admin-panel').classList.remove('hidden');
     }
   }
 
@@ -625,6 +681,12 @@
 
     $('admin-panel').classList.add('hidden');
     $('admin-lock-card').classList.remove('hidden');
+    $('tab-btn-admin').classList.add('hidden');
+    $('admin-pending-pill').classList.add('hidden');
+    ['request', 'track', 'admin'].forEach((t) => {
+      $('view-' + t).classList.toggle('active', t === 'request');
+      $('tab-btn-' + t).classList.toggle('active', t === 'request');
+    });
     $('app-shell').classList.add('hidden');
     $('main-nav-tabs').classList.add('hidden');
     $('user-menu').classList.add('hidden');
@@ -779,32 +841,81 @@
     }
   }
 
-  function setDatePreset(preset) {
-    const today = new Date();
-    let start = '';
-    let end = '';
-    if (preset === 'fy2570') {
-      start = '2026-10-01';
-      end = '2027-09-30';
-    } else if (preset === 'fy2569') {
-      start = '2025-10-01';
-      end = '2026-09-30';
-    } else if (preset === 'fy2568') {
-      start = '2024-10-01';
-      end = '2025-09-30';
-    } else if (preset === 'fy3y') {
-      start = '2023-10-01';
-      end = '2026-09-30';
-    } else if (preset === 'fy4y') {
-      start = '2022-10-01';
-      end = '2026-09-30';
-    } else if (preset === 'this_month') {
-      start = toYmd(new Date(today.getFullYear(), today.getMonth(), 1));
-      end = toYmd(today);
+  function initDynamicDatePresets() {
+    const now = new Date();
+    const curYr = now.getFullYear();
+    const curMo = now.getMonth() + 1; // 1..12
+    const curFyCeEnd = curMo >= 10 ? curYr + 1 : curYr; // e.g. Dec 2026 -> FY ends Sep 2027 (BE 2570)
+    const curFyBe = curFyCeEnd + 543;
+    const prev1Be = curFyBe - 1;
+    const prev2Be = curFyBe - 2;
+    const prev3Be = curFyBe - 3;
+    const prev4Be = curFyBe - 4;
+    const short = (be) => String(be).slice(-2);
+
+    const presets = [
+      {
+        key: 'fy_cur_ytd',
+        label: `ปีงบ ${curFyBe} ถึงวันนี้ (ต.ค.${short(curFyBe - 1)}–ปัจจุบัน)`,
+        start: `${curFyCeEnd - 1}-10-01`,
+        end: toYmd(now)
+      },
+      {
+        key: 'fy_prev1',
+        label: `ปีงบ ${prev1Be} เต็มปี (ต.ค.${short(prev1Be - 1)}–ก.ย.${short(prev1Be)})`,
+        start: `${curFyCeEnd - 2}-10-01`,
+        end: `${curFyCeEnd - 1}-09-30`
+      },
+      {
+        key: 'fy_prev2',
+        label: `ปีงบ ${prev2Be} (ต.ค.${short(prev2Be - 1)}–ก.ย.${short(prev2Be)})`,
+        start: `${curFyCeEnd - 3}-10-01`,
+        end: `${curFyCeEnd - 2}-09-30`
+      },
+      {
+        key: 'fy_3y',
+        label: `ย้อนหลัง 3 ปีงบ (${short(prev3Be)}–${short(prev1Be)})`,
+        start: `${curFyCeEnd - 4}-10-01`,
+        end: `${curFyCeEnd - 1}-09-30`
+      },
+      {
+        key: 'fy_4y',
+        label: `ย้อนหลัง 4 ปีงบ (${short(prev4Be)}–${short(prev1Be)})`,
+        start: `${curFyCeEnd - 5}-10-01`,
+        end: `${curFyCeEnd - 1}-09-30`
+      },
+      {
+        key: 'this_month',
+        label: 'เดือนนี้',
+        start: toYmd(new Date(curYr, now.getMonth(), 1)),
+        end: toYmd(now)
+      },
+      {
+        key: 'custom',
+        label: 'กำหนดวันที่เอง',
+        start: '',
+        end: ''
+      }
+    ];
+
+    dynamicDatePresets = {};
+    presets.forEach((p) => { dynamicDatePresets[p.key] = p; });
+    const wrap = $('date-preset-chips');
+    if (wrap) {
+      wrap.innerHTML = presets.map((p) =>
+        `<button type="button" class="chip-btn${p.key === 'fy_prev1' ? ' active' : ''}" data-preset="${p.key}">${escapeHtml(p.label)}</button>`
+      ).join('');
+      wrap.querySelectorAll('.chip-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setDatePreset(btn.dataset.preset));
+      });
     }
-    if (start && end) {
-      $('f-date-start').value = start;
-      $('f-date-end').value = end;
+  }
+
+  function setDatePreset(preset) {
+    const p = dynamicDatePresets[preset];
+    if (p && p.start && p.end) {
+      $('f-date-start').value = p.start;
+      $('f-date-end').value = p.end;
     }
     document.querySelectorAll('#date-preset-chips .chip-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.preset === preset);
@@ -1102,6 +1213,9 @@
     if (!p.report_title) return 'กรุณากรอกชื่อรายงาน / หัวข้อเรื่อง';
     if (!p.purpose) return 'กรุณาระบุวัตถุประสงค์ในการนำข้อมูลไปใช้';
     if (!p.deadline) return 'กรุณาระบุกำหนดส่ง';
+    if (daysUntil(p.deadline) < 0) {
+      return 'กำหนดส่งต้องไม่เป็นวันที่ผ่านมาแล้ว กรุณาเลือกวันนี้หรือวันถัดไป';
+    }
     if (daysUntil(p.deadline) <= 2 && !p.urgency_reason) {
       return 'กรุณาระบุเหตุผลความเร่งด่วน (กรณีขอรับรายงานภายใน 2 วัน)';
     }
@@ -1112,6 +1226,10 @@
     if (!p.date_start || !p.date_end) return 'กรุณาระบุช่วงวันที่ของข้อมูล';
     if (p.date_end < p.date_start) return 'วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มต้น';
     if (!p.service_points || p.service_points.length === 0) return 'กรุณาเลือกจุดบริการอย่างน้อย 1 ข้อ';
+    const clinicDetailVal = cb.clinicDetail ? cb.clinicDetail.getValue() : $('f-clinic-detail').value.trim();
+    if ($('sp-clinic-chk').checked && !clinicDetailVal) {
+      return 'กรุณาเลือกหรือระบุชื่อคลินิกเฉพาะ / หอผู้ป่วยที่ต้องการ';
+    }
     if ($('area-custom-radio').checked && !p.area_detail) return 'กรุณาระบุตำบลหรือหมู่บ้านเฉพาะที่ต้องการ';
     if (!p.icd_mode.includes('ALL') && !p.icd_codes) return 'กรุณาระบุรหัสโรค (หรือเลือก "ไม่จำกัดโรค ALL")';
     if ($('f-age').value === 'ระบุช่วงอายุเอง' && !$('f-age-custom').value.trim()) return 'กรุณาระบุช่วงอายุที่ต้องการ';
@@ -1221,6 +1339,9 @@
         currentUser.delivery_contact = payload.delivery_contact;
       }
       showReceipt(res, payload);
+      if (isCurrentUserAdmin()) {
+        loadAdminRequests(true);
+      }
       toast('บันทึกคำขอ ' + res.request_id + ' เรียบร้อย');
     } catch (e) {
       errBox.textContent = '⚠️ ส่งคำขอไม่สำเร็จ: ' + (e.message || e);
@@ -1255,6 +1376,13 @@
         depts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
       if (depts.includes(prevDept)) $('t-dept').value = prevDept;
 
+      const mineCount = cachedPublicItems.filter((x) => x.is_mine).length;
+      const minePill = $('mine-count-pill');
+      if (minePill) {
+        minePill.textContent = String(mineCount);
+        minePill.classList.toggle('hidden', mineCount === 0);
+      }
+
       renderPublicTable();
     } catch (e) {
       tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--st-reject-fg);padding:24px;">โหลดข้อมูลไม่สำเร็จ: ${escapeHtml(e.message || e)}</td></tr>`;
@@ -1267,6 +1395,7 @@
     const dept = $('t-dept').value;
 
     const filtered = cachedPublicItems.filter((r) => {
+      if (filterMineOnly && !r.is_mine) return false;
       if (st !== 'all' && r.status !== st) return false;
       if (dept !== 'all' && r.department !== dept) return false;
       if (q) {
@@ -1284,7 +1413,7 @@
 
     tbody.innerHTML = filtered.map((r) => `
       <tr>
-        <td><span class="req-id-code">${escapeHtml(r.request_id)}</span></td>
+        <td><span class="req-id-code">${escapeHtml(r.request_id)}</span>${r.is_mine ? '<span class="mine-badge">ของฉัน</span>' : ''}</td>
         <td style="white-space:nowrap;">${escapeHtml(formatThaiDateTime(r.created_at))}</td>
         <td>
           <div style="font-weight:600;">${escapeHtml(r.department)}</div>
@@ -1330,17 +1459,19 @@
       $('m-title').textContent = r.report_title;
 
       const infoRows = [
-        ['สถานะปัจจุบัน', statusBadgeHtml(r.status)],
+        ['สถานะปัจจุบัน', statusBadgeHtml(r.status) + (r.is_mine ? ' <span class="mine-badge">คำขอของคุณ</span>' : '')],
         ['ประเภทงาน & ผลลัพธ์', `${categoryBadgeHtml(r.report_category || 'disease_stats')} ${modeBadgeHtml(r.output_mode)}`],
         ['หน่วยงาน / ผู้ขอ', escapeHtml(`${r.department} (${r.requester_display})`)],
         ['วันที่ยื่น / อัปเดตล่าสุด', escapeHtml(`${formatThaiDateTime(r.created_at)} / ${formatThaiDateTime(r.updated_at)}`)],
         ['กำหนดส่ง / รูปแบบไฟล์', escapeHtml(`${formatThaiDate(r.deadline)} • ${r.file_format}${r.report_frequency ? ' • ' + r.report_frequency : ''}`)],
         ['ช่วงวันที่ข้อมูล', escapeHtml(`${formatThaiDate(r.date_start)} – ${formatThaiDate(r.date_end)}${r.ipd_date_basis ? ' (' + r.ipd_date_basis + ')' : ''}`)],
         ['จุดบริการ / เวร / หน่วยนับ', escapeHtml(`${r.service_points || '-'}${r.shift_filter ? ' • ' + r.shift_filter : ''} • ${r.counting_unit || '-'}`)],
-        ['ขอบเขตพื้นที่', escapeHtml(r.area_scope || '-')],
-        ['เกณฑ์รหัสโรค', escapeHtml(`${r.icd_codes || 'ALL'} (${r.icd_mode || '-'})${r.icd_exclude ? ' | ตัดออก: ' + r.icd_exclude : ''}`)],
-        ['ประชากร & สิทธิ', escapeHtml(`${r.sex_filter || 'ทุกเพศ'} • ${r.pttype_filter || 'ทุกสิทธิ'}`)],
-        ['หมายเหตุจากฝ่ายสารสนเทศ', escapeHtml(r.status_note || '-')]
+        ['ขอบเขตพื้นที่', escapeHtml((r.area_scope || '-') + (r.area_detail ? ': ' + r.area_detail : ''))],
+        ['เกณฑ์รหัสโรค', escapeHtml(`${r.icd_codes || 'ALL'} (${r.icd_mode || '-'}${r.icd_match_type ? ' • ' + r.icd_match_type : ''})${r.icd_exclude ? ' | ตัดออก: ' + r.icd_exclude : ''}`)],
+        ['ประชากร & สิทธิ', escapeHtml(`${r.sex_filter || 'ทุกเพศ'} • ${r.age_filter || 'ทุกช่วงอายุ'} • ${r.pttype_filter || 'ทุกสิทธิ'}${r.vital_status_filter ? ' • ' + r.vital_status_filter : ''}`)],
+        ['มิติ / คอลัมน์ที่ขอ', escapeHtml(r.dimensions_or_columns || '-')],
+        ['แหล่งเทียบยอด / การใช้ต่อ', escapeHtml(`${r.compare_baseline || 'ไม่ได้เทียบกับระบบอื่น'}${r.usage_scope ? ' • ' + r.usage_scope : ''}`)],
+        ['หมายเหตุจากฝ่ายสารสนเทศ', escapeHtml(r.status_note || '-') + (r.decided_by ? ` <span class="hint">(${escapeHtml(r.decided_by)})</span>` : '')]
       ];
       if (r.category_details) {
         infoRows.splice(2, 0, ['รายละเอียดหมวดงาน', escapeHtml(r.category_details)]);
@@ -1398,51 +1529,97 @@
     }
   }
 
-  async function loadAdminRequests() {
+  async function loadAdminRequests(silentBackground) {
+    if (!isCurrentUserAdmin()) return;
     const tbody = $('admin-tbody');
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px;">กำลังโหลดข้อมูลผู้ดูแล...</td></tr>';
+    if (!silentBackground) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px;">กำลังโหลดข้อมูลผู้ดูแล...</td></tr>';
+    }
     try {
-      const data = await apiPost({ action: 'admin_list', admin_pin: currentAdminPin });
+      const data = await apiPost({
+        action: 'admin_list',
+        session_token: currentSessionToken,
+        admin_pin: currentAdminPin
+      });
+      if (handleAuthRequired(data)) return;
       if (!data || !data.ok) throw new Error((data && data.error) || 'ไม่สามารถโหลดข้อมูลได้');
       cachedAdminItems = data.items || [];
-      if (!cachedAdminItems.length) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px;">ยังไม่มีคำขอในระบบ</td></tr>';
-        return;
-      }
-      tbody.innerHTML = cachedAdminItems.map((r) => `
-        <tr>
-          <td>
-            <div class="req-id-code">${escapeHtml(r.request_id)}${r.urgency_reason ? '<span class="urgent-badge">ด่วน</span>' : ''}</div>
-            <div class="hint">${escapeHtml(formatThaiDateTime(r.created_at))}</div>
-          </td>
-          <td>
-            <div style="font-weight:600;">${escapeHtml(r.requester_name)}</div>
-            <div class="hint">${escapeHtml(r.department)}</div>
-            <div class="hint">📞 ${escapeHtml(r.phone)}</div>
-            <div class="hint">📤 ${escapeHtml(r.delivery_channel ? (r.delivery_channel + (r.delivery_contact ? ': ' + r.delivery_contact : '')) : (r.email || '-'))}</div>
-          </td>
-          <td>
-            <div style="font-weight:600;margin-bottom:3px;">${escapeHtml(r.report_title)}</div>
-            <div>${categoryBadgeHtml(r.report_category)}${modeBadgeHtml(r.output_mode)}</div>
-            <div class="hint">${escapeHtml(formatThaiDate(r.date_start))}–${escapeHtml(formatThaiDate(r.date_end))} • ICD: ${escapeHtml(r.icd_codes || 'ALL')}</div>
-          </td>
-          <td><span class="hint">${escapeHtml(r.webhook_status || '-')}</span></td>
-          <td>
-            ${statusBadgeHtml(r.status)}
-            ${r.status_note ? `<div class="note-preview">${escapeHtml(r.status_note)}</div>` : ''}
-          </td>
-          <td>
-            <button type="button" class="btn btn-primary btn-sm" data-admin-edit="${escapeHtml(r.request_id)}">ดูสเปก / อัปเดต</button>
-          </td>
-        </tr>
-      `).join('');
+      const st = data.stats || {};
+      const pendingCount = st.pending ?? 0;
+      $('ast-total').textContent = st.total ?? cachedAdminItems.length;
+      $('ast-pending').textContent = pendingCount;
+      $('ast-approved').textContent = (st.approved || 0) + (st.need_info || 0);
+      $('ast-completed').textContent = st.completed ?? 0;
 
-      tbody.querySelectorAll('[data-admin-edit]').forEach((btn) => {
-        btn.addEventListener('click', () => openAdminEditModal(btn.dataset.adminEdit));
-      });
+      const pill = $('admin-pending-pill');
+      if (pill) {
+        pill.textContent = String(pendingCount);
+        pill.classList.toggle('hidden', pendingCount === 0);
+      }
+
+      renderAdminTable();
     } catch (e) {
-      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--st-reject-fg);padding:24px;">${escapeHtml(e.message || e)}</td></tr>`;
+      if (!silentBackground) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--st-reject-fg);padding:24px;">${escapeHtml(e.message || e)}</td></tr>`;
+      }
     }
+  }
+
+  function renderAdminTable() {
+    const tbody = $('admin-tbody');
+    if (!cachedAdminItems.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px;">ยังไม่มีคำขอในระบบ</td></tr>';
+      return;
+    }
+    const q = ($('a-search') ? $('a-search').value : '').trim().toLowerCase();
+    const st = $('a-status') ? $('a-status').value : 'all';
+
+    const filtered = cachedAdminItems.filter((r) => {
+      if (st !== 'all' && r.status !== st) return false;
+      if (q) {
+        const hay = `${r.request_id} ${r.requester_name} ${r.department} ${r.phone} ${r.report_title} ${r.icd_codes || ''} ${r.delivery_contact || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px;">ไม่พบคำขอที่ตรงกับตัวกรอง</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map((r) => `
+      <tr>
+        <td>
+          <div class="req-id-code">${escapeHtml(r.request_id)}${r.urgency_reason ? '<span class="urgent-badge">ด่วน</span>' : ''}</div>
+          <div class="hint">${escapeHtml(formatThaiDateTime(r.created_at))}</div>
+          <div class="hint">ส่ง: ${escapeHtml(formatThaiDate(r.deadline))}</div>
+        </td>
+        <td>
+          <div style="font-weight:600;">${escapeHtml(r.requester_name)}</div>
+          <div class="hint">${escapeHtml(r.department)}</div>
+          <div class="hint">📞 ${escapeHtml(r.phone)}</div>
+          <div class="hint">📤 ${escapeHtml(r.delivery_channel ? (r.delivery_channel + (r.delivery_contact ? ': ' + r.delivery_contact : '')) : (r.email || '-'))}</div>
+        </td>
+        <td>
+          <div style="font-weight:600;margin-bottom:3px;">${escapeHtml(r.report_title)}</div>
+          <div>${categoryBadgeHtml(r.report_category)}${modeBadgeHtml(r.output_mode)}</div>
+          <div class="hint">${escapeHtml(formatThaiDate(r.date_start))}–${escapeHtml(formatThaiDate(r.date_end))} • ICD: ${escapeHtml(r.icd_codes || 'ALL')}</div>
+        </td>
+        <td><span class="hint">${escapeHtml(r.webhook_status || '-')}</span></td>
+        <td>
+          ${statusBadgeHtml(r.status)}
+          ${r.status_note ? `<div class="note-preview">${escapeHtml(r.status_note)}</div>` : ''}
+        </td>
+        <td>
+          <button type="button" class="btn btn-primary btn-sm" data-admin-edit="${escapeHtml(r.request_id)}">ดูสเปก / อัปเดต</button>
+        </td>
+      </tr>
+    `).join('');
+
+    tbody.querySelectorAll('[data-admin-edit]').forEach((btn) => {
+      btn.addEventListener('click', () => openAdminEditModal(btn.dataset.adminEdit));
+    });
   }
 
   function openAdminEditModal(id) {
@@ -1488,12 +1665,14 @@
     try {
       const res = await apiPost({
         action: 'update_status',
+        session_token: currentSessionToken,
         admin_pin: currentAdminPin,
         request_id: activeAdminReqId,
         status: $('am-status').value,
         status_note: $('am-note').value.trim(),
         decided_by: $('am-by').value.trim() || 'ฝ่ายสารสนเทศ รพ.นาคู'
       });
+      if (handleAuthRequired(res)) return;
       if (!res || !res.ok) throw new Error((res && res.error) || 'บันทึกไม่สำเร็จ');
       $('admin-modal').classList.remove('open');
       toast('อัปเดตสถานะ ' + activeAdminReqId + ' เรียบร้อย');
@@ -1513,9 +1692,11 @@
     try {
       const res = await apiPost({
         action: 'retry_webhook',
+        session_token: currentSessionToken,
         admin_pin: currentAdminPin,
         request_id: activeAdminReqId
       });
+      if (handleAuthRequired(res)) return;
       if (!res || !res.ok) throw new Error((res && res.error) || 'ส่งซ้ำไม่สำเร็จ');
       toast('ผลส่งแจ้งเตือน: ' + res.webhook_status);
       loadAdminRequests();
@@ -1547,7 +1728,8 @@
     if (cb.approverName) cb.approverName.clear(true);
     if (cb.approverPos) cb.approverPos.clear(true);
 
-    setDatePreset('fy2569');
+    $('f-deadline').min = toYmd(new Date());
+    setDatePreset('fy_prev1');
     setDeadlineOffset(3);
     updateDeliveryChannelState();
     updateCategoryState(false);
@@ -1609,9 +1791,6 @@
       updateLiveSummary();
     });
 
-    $('date-preset-chips').querySelectorAll('.chip-btn').forEach((btn) => {
-      btn.addEventListener('click', () => setDatePreset(btn.dataset.preset));
-    });
     $('f-date-start').addEventListener('change', () => {
       document.querySelectorAll('#date-preset-chips .chip-btn').forEach((b) => b.classList.toggle('active', b.dataset.preset === 'custom'));
       updateDateRangeLabel();
@@ -1710,19 +1889,33 @@
     $('t-search').addEventListener('input', renderPublicTable);
     $('t-status').addEventListener('change', renderPublicTable);
     $('t-dept').addEventListener('change', renderPublicTable);
+    $('btn-filter-mine').addEventListener('click', () => {
+      filterMineOnly = !filterMineOnly;
+      $('btn-filter-mine').classList.toggle('active-filter', filterMineOnly);
+      renderPublicTable();
+    });
     $('btn-refresh-track').addEventListener('click', loadPublicRequests);
 
-    // Modals
+    // Modals & Escape key support
     $('btn-close-modal').addEventListener('click', () => $('detail-modal').classList.remove('open'));
     $('detail-modal').addEventListener('click', (e) => { if (e.target === $('detail-modal')) $('detail-modal').classList.remove('open'); });
     $('btn-close-admin-modal').addEventListener('click', () => $('admin-modal').classList.remove('open'));
     $('admin-modal').addEventListener('click', (e) => { if (e.target === $('admin-modal')) $('admin-modal').classList.remove('open'); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if ($('admin-modal').classList.contains('open')) $('admin-modal').classList.remove('open');
+        else if ($('detail-modal').classList.contains('open')) $('detail-modal').classList.remove('open');
+      }
+    });
 
     // Admin
     $('btn-admin-unlock').addEventListener('click', unlockAdmin);
     $('a-pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') unlockAdmin(); });
-    $('btn-admin-refresh').addEventListener('click', loadAdminRequests);
+    $('btn-admin-refresh').addEventListener('click', () => loadAdminRequests(false));
+    if ($('a-search')) $('a-search').addEventListener('input', renderAdminTable);
+    if ($('a-status')) $('a-status').addEventListener('change', renderAdminTable);
     $('btn-admin-lock').addEventListener('click', () => {
+      if (currentUser && currentUser.is_admin) return;
       currentAdminPin = '';
       sessionStorage.removeItem('nakhu_admin_pin');
       $('admin-panel').classList.add('hidden');
@@ -1737,6 +1930,7 @@
   }
 
   initTheme();
+  initDynamicDatePresets();
   initComboboxes();
   bindEvents();
   resetAllDynamicFields();

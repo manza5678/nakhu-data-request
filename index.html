@@ -6,7 +6,7 @@
   <title>ระบบคำขอข้อมูลและรายงาน | โรงพยาบาลนาคู จังหวัดกาฬสินธุ์</title>
   <meta name="description" content="ระบบยื่นคำขอข้อมูลและติดตามสถานะรายงานสารสนเทศทางการแพทย์ โรงพยาบาลนาคู จังหวัดกาฬสินธุ์">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=4.0.0">
+  <link rel="stylesheet" href="styles.css?v=4.1.0">
 </head>
 <body>
   <div class="silk-bar"></div>
@@ -25,7 +25,7 @@
         <nav class="nav-tabs hidden" id="main-nav-tabs" aria-label="เมนูหลัก">
           <button type="button" class="nav-tab active" data-tab="request" id="tab-btn-request">ยื่นคำขอใหม่</button>
           <button type="button" class="nav-tab" data-tab="track" id="tab-btn-track">ติดตามสถานะ</button>
-          <button type="button" class="nav-tab" data-tab="admin" id="tab-btn-admin">ผู้ดูแล</button>
+          <button type="button" class="nav-tab hidden" data-tab="admin" id="tab-btn-admin">👑 ผู้ดูแล <span class="tab-count hidden" id="admin-pending-pill">0</span></button>
         </nav>
         <div class="user-pill hidden" id="user-menu">
           <span class="user-pill-name" id="top-user-name">-</span>
@@ -803,7 +803,7 @@
       </div>
 
       <div class="card">
-        <div class="filter-bar">
+        <div class="filter-bar track-filter-bar">
           <input type="text" id="t-search" placeholder="ค้นหาด้วยรหัสคำขอ (REQ-70-0001), ชื่อรายงาน, หรือหน่วยงาน...">
           <select id="t-status">
             <option value="all">ทุกสถานะ</option>
@@ -816,6 +816,7 @@
           <select id="t-dept">
             <option value="all">ทุกหน่วยงาน</option>
           </select>
+          <button type="button" class="btn btn-secondary" id="btn-filter-mine" title="กรองเฉพาะคำขอของฉัน (ตามชื่อบัญชี HOSxP ที่ล็อกอิน)">เฉพาะของฉัน <span class="tab-count hidden" id="mine-count-pill">0</span></button>
           <button type="button" class="btn btn-secondary" id="btn-refresh-track">รีเฟรช</button>
         </div>
 
@@ -850,12 +851,12 @@
           <div class="section-num">🔐</div>
           <div>
             <h2>เข้าสู่ระบบผู้ดูแล (ฝ่ายสารสนเทศ)</h2>
-            <p>สำหรับอัปเดตสถานะอนุมัติ / ขอข้อมูลเพิ่ม / เสร็จแล้ว / ปฏิเสธ จากหน้าเว็บโดยตรง (หรือสั่งงานผ่านแชต OpenBot ได้เช่นกัน)</p>
+            <p>ผู้ดูแลระบบหลัก (บัญชี HOSxP <code>manza</code>) เข้าใช้งานหน้านี้ได้อัตโนมัติทันทีที่ล็อกอินโดยไม่ต้องกรอกรหัสเพิ่ม</p>
           </div>
         </div>
         <div class="field">
-          <label for="a-pin">รหัส Admin PIN</label>
-          <input type="password" id="a-pin" placeholder="กรอก Admin PIN ที่ตั้งไว้ใน Google Sheets">
+          <label for="a-pin">รหัสสำรอง Admin PIN (กรณีไม่ได้เข้าด้วยบัญชี Admin หลัก)</label>
+          <input type="password" id="a-pin" placeholder="กรอก Admin PIN (ถ้าตั้งไว้)">
         </div>
         <div id="admin-lock-error" class="alert-box danger hidden" style="margin-top:12px;"></div>
         <div class="btn-row">
@@ -864,16 +865,35 @@
       </div>
 
       <div id="admin-panel" class="hidden">
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-label">คำขอทั้งหมด</div><div class="stat-num" id="ast-total">-</div></div>
+          <div class="stat-card c-pending"><div class="stat-label">รอพิจารณาอนุมัติ</div><div class="stat-num" id="ast-pending">-</div></div>
+          <div class="stat-card c-approved"><div class="stat-label">กำลังจัดทำ / ขอข้อมูลเพิ่ม</div><div class="stat-num" id="ast-approved">-</div></div>
+          <div class="stat-card c-done"><div class="stat-label">เสร็จเรียบร้อย</div><div class="stat-num" id="ast-completed">-</div></div>
+        </div>
+
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
             <div>
-              <h2 style="margin:0;font-size:1.1rem;">จัดการคำขอข้อมูลทั้งหมด</h2>
+              <h2 style="margin:0;font-size:1.1rem;">จัดการคำขอข้อมูลทั้งหมด <span class="pill-badge teal" id="admin-auth-badge" style="margin-left:6px;">👑 สิทธิ์ผู้ดูแล HOSxP</span></h2>
               <div class="hint">แสดงช่องทางส่งไฟล์ เงื่อนไขเต็ม หลักฐาน PDPA และสถานะแจ้งเตือนเข้า OpenBot สำหรับฝ่ายสารสนเทศ</div>
             </div>
             <div style="display:flex;gap:8px;">
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-refresh">รีเฟรช</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-lock">ล็อกออก</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-refresh">รีเฟรชรายการ</button>
+              <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-admin-lock">ล็อกออก</button>
             </div>
+          </div>
+
+          <div class="filter-bar admin-filter-bar">
+            <input type="text" id="a-search" placeholder="ค้นหารหัสคำขอ, ชื่อผู้ขอ, เบอร์โทร, ชื่อรายงาน, หรือรหัสโรค...">
+            <select id="a-status">
+              <option value="all">ทุกสถานะ</option>
+              <option value="pending">รอพิจารณาอนุมัติ</option>
+              <option value="approved">อนุมัติแล้ว / กำลังจัดทำ</option>
+              <option value="need_info">ขอข้อมูลเพิ่มเติม</option>
+              <option value="completed">เสร็จเรียบร้อย</option>
+              <option value="rejected">ไม่อนุมัติ</option>
+            </select>
           </div>
 
           <div class="table-wrap">
@@ -959,11 +979,11 @@
   <div class="toast" id="toast"></div>
 
   <footer>
-    โรงพยาบาลนาคู จังหวัดกาฬสินธุ์ • ระบบยื่นคำขอข้อมูลและติดตามสถานะออนไลน์ (v4.0) • ยืนยันตัวตนด้วยบัญชี HOSxP • ไม่มีข้อมูลผู้ป่วยเก็บอยู่บนหน้าเว็บ
+    โรงพยาบาลนาคู จังหวัดกาฬสินธุ์ • ระบบยื่นคำขอข้อมูลและติดตามสถานะออนไลน์ (v4.1) • ยืนยันตัวตนด้วยบัญชี HOSxP • ไม่มีข้อมูลผู้ป่วยเก็บอยู่บนหน้าเว็บ
   </footer>
 
-  <script src="config.js?v=4.0.0"></script>
-  <script src="combobox.js?v=4.0.0"></script>
-  <script src="app.js?v=4.0.0"></script>
+  <script src="config.js?v=4.1.0"></script>
+  <script src="combobox.js?v=4.1.0"></script>
+  <script src="app.js?v=4.1.0"></script>
 </body>
 </html>

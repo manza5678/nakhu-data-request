@@ -1,12 +1,14 @@
 /**
- * Nakhu Hospital Data Request Portal v4.0 - Google Apps Script Backend
+ * Nakhu Hospital Data Request Portal v4.1 - Google Apps Script Backend
  * Storage: Google Sheets (Requests + AuditLog + StaffDirectory + hidden StaffAuth)
  * Auth: Mandatory HOSxP Login (Two-Layer Peppered PBKDF2-HMAC-SHA256 + Signed 12h Session Token)
+ * Admin: Zero-PIN HOSxP Role-Based Admin (built-in HOSxP user hash for 'manza' + optional ScriptProperties admins)
  * Notification: OpenBot Signed Webhook (HMAC-SHA256)
  * Privacy & Security:
  *   - ZERO plaintext passwords, ZERO raw HOSxP MD5 (passweb), ZERO plaintext loginnames stored in Sheets.
  *   - AUTH_PEPPER & SESSION_SECRET are auto-generated 256-bit secrets stored ONLY in ScriptProperties.
  *   - Brute-force protection: 5 failed attempts per account -> 15-minute lockout in CacheService.
+ *   - Formula-injection protection on all Google Sheets writes (safeSheetVal_ / unescapeSheetVal_).
  *   - All data endpoints (list, track, create, staff_directory) strictly enforce valid HOSxP session token.
  */
 
@@ -21,6 +23,10 @@ const CONFIG = {
   WEBHOOK_EVENT_TYPE: 'data_request_created',
   TIMEZONE: 'Asia/Bangkok',
   ALLOWED_STATUSES: ['pending', 'approved', 'need_info', 'completed', 'rejected'],
+  // SHA-256("nakhu-v4-u:<hosxp_username_lower>") of built-in HOSxP Admin accounts (includes 'manza')
+  ADMIN_USER_HASHES: [
+    '8e2bdf801647bc5bb1219815ec9b77d3add8118808b8da2fd31f1979c4acfc1d'
+  ],
   PBKDF2_STAGE1_ITER: 5000,
   PBKDF2_STAGE2_ITER: 1000,
   SESSION_TTL_SEC: 43200, // 12 hours (covers one full hospital shift)
@@ -124,10 +130,10 @@ const AUTH_HEADERS = [
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('ระบบขอข้อมูล รพ.นาคู')
-    .addItem('1. ตั้งค่า / อัปเดตโครงสร้างชีต (Setup Sheets v4)', 'setupSheets')
+    .addItem('1. ตั้งค่า / อัปเดตโครงสร้างชีต (Setup Sheets v4.1)', 'setupSheets')
     .addSeparator()
     .addItem('2. ตั้งค่า OpenBot Webhook Secret', 'promptWebhookSecret')
-    .addItem('3. ตั้งค่า Admin PIN (สำหรับหน้าเว็บผู้ดูแล)', 'promptAdminPin')
+    .addItem('3. เพิ่มบัญชี HOSxP Admin เพิ่มเติม (ค่าเริ่มต้น: manza)', 'promptExtraAdminUsers')
     .addItem('4. ซิงก์บัญชีล็อกอิน HOSxP จากไฟล์ (StaffAuth)', 'showAuthImportDialog')
     .addItem('5. บังคับออกจากระบบทุกเครื่อง (Revoke Sessions)', 'revokeAllSessionsFromMenu')
     .addSeparator()
@@ -333,22 +339,56 @@ function promptWebhookSecret() {
   ui.alert('บันทึก OpenBot Webhook Secret เรียบร้อยแล้วครับ');
 }
 
-function promptAdminPin() {
+function promptExtraAdminUsers() {
   const ui = SpreadsheetApp.getUi();
   const res = ui.prompt(
-    'ตั้งค่า Admin PIN สำหรับแท็บผู้ดูแลหน้าเว็บ',
-    'กรอกรหัส PIN หรือรหัสผ่านที่ต้องการใช้กดอนุมัติ/ปฏิเสธบนหน้าเว็บ (อย่างน้อย 6 ตัวอักษร ระบบเก็บเฉพาะค่าแฮช SHA-256):',
+    'จัดการบัญชีผู้ดูแลระบบ (HOSxP Admin)',
+    'บัญชี HOSxP "manza" เป็นผู้ดูแลระบบหลักอยู่แล้วโดยอัตโนมัติ (ไม่ต้องใช้ PIN)\nหากต้องการเพิ่ม Username HOSxP อื่นเป็น Admin ร่วม ให้พิมพ์คั่นด้วยเครื่องหมายจุลภาค (เช่น user2, user3) หรือเว้นว่างเพื่อใช้เฉพาะ manza:',
     ui.ButtonSet.OK_CANCEL
   );
   if (res.getSelectedButton() !== ui.Button.OK) return;
-  const pin = (res.getResponseText() || '').trim();
-  if (pin.length < 6) {
-    ui.alert('กรุณาตั้งรหัสอย่างน้อย 6 ตัวอักษรครับ');
+  const raw = (res.getResponseText() || '').trim();
+  const props = PropertiesService.getScriptProperties();
+  if (!raw) {
+    props.deleteProperty('EXTRA_ADMIN_U_HASHES');
+    ui.alert('ตั้งค่าให้ใช้เฉพาะบัญชี HOSxP Admin หลัก (manza) เรียบร้อยแล้วครับ');
     return;
   }
-  const hash = sha256Hex_('nakhu-pin-v1:' + pin);
-  PropertiesService.getScriptProperties().setProperty('ADMIN_PIN_HASH', hash);
-  ui.alert('ตั้งค่า Admin PIN เรียบร้อยแล้วครับ');
+  const hashes = raw.split(',')
+    .map(function (s) { return s.trim().toLowerCase(); })
+    .filter(function (s) { return s && s !== 'manza'; })
+    .map(function (u) { return sha256Hex_('nakhu-v4-u:' + u); });
+  props.setProperty('EXTRA_ADMIN_U_HASHES', hashes.join(','));
+  ui.alert('บันทึกบัญชี HOSxP Admin เพิ่มเติมอีก ' + hashes.length + ' บัญชี (เก็บรูปแบบแฮช SHA-256) เรียบร้อยแล้วครับ');
+}
+
+function getAllAdminUserHashes_() {
+  const list = (CONFIG.ADMIN_USER_HASHES || []).slice();
+  const extraRaw = (PropertiesService.getScriptProperties().getProperty('EXTRA_ADMIN_U_HASHES') || '').trim();
+  if (extraRaw) {
+    extraRaw.split(',').forEach(function (h) {
+      const clean = h.trim().toLowerCase();
+      if (clean.length === 64 && list.indexOf(clean) === -1) {
+        list.push(clean);
+      }
+    });
+  }
+  return list;
+}
+
+function isAdminLoginKeyPrefix_(lkPrefix) {
+  const prefix = String(lkPrefix || '').trim().toLowerCase();
+  if (prefix.length < 24) return false;
+  const pepper = (PropertiesService.getScriptProperties().getProperty('AUTH_PEPPER') || '').trim();
+  if (!pepper) return false;
+  const hashes = getAllAdminUserHashes_();
+  for (var i = 0; i < hashes.length; i++) {
+    const expected = hmacSha256Hex_('lk:' + hashes[i], pepper).slice(0, 24);
+    if (constantTimeEqual_(prefix, expected)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function showAuthImportDialog() {
@@ -446,14 +486,15 @@ function showSystemStatus() {
   const authCount = authSheet ? Math.max(0, authSheet.getLastRow() - 1) : 0;
 
   ui.alert(
-    'สถานะระบบขอข้อมูล รพ.นาคู (v4.0 - บังคับล็อกอิน HOSxP)\n\n' +
+    'สถานะระบบขอข้อมูล รพ.นาคู (v4.1 - HOSxP Login + Built-in HOSxP Admin)\n\n' +
     '• จำนวนคำขอในระบบ: ' + count + ' รายการ\n' +
     '• บัญชีล็อกอิน HOSxP (StaffAuth): ' + authCount + ' บัญชี (เข้ารหัส 2 ชั้น)\n' +
+    '• ผู้ดูแลระบบ HOSxP (ไม่ต้องใช้ PIN): manza (รวมทั้งหมด ' + getAllAdminUserHashes_().length + ' บัญชี Admin)\n' +
     '• คีย์ลับ AUTH_PEPPER & SESSION_SECRET: ' + (hasPepper ? 'พร้อมใช้งาน (เก็บใน ScriptProperties)' : 'ยังไม่สร้าง (กดเมนูข้อ 1)') + '\n' +
     '• สมุดรายชื่อเจ้าหน้าที่ (StaffDirectory): ' + staffCount + ' รายชื่อ\n' +
     '• Webhook URL: ' + url + '\n' +
-    '• Webhook Secret: ' + (hasSecret ? 'ตั้งค่าแล้ว (พร้อมส่งแจ้งเตือน)' : 'ยังไม่ตั้งค่า (กดเมนูข้อ 2)') + '\n' +
-    '• Web Admin PIN: ' + (hasPin ? 'ตั้งค่าแล้ว' : 'ยังไม่ตั้งค่า (กดเมนูข้อ 3 หากจะอนุมัติผ่านหน้าเว็บ)')
+    '• Webhook Secret: ' + (hasSecret ? 'ตั้งค่าแล้ว (พร้อมส่งแจ้งเตือน)' : 'ยังไม่ตั้งค่า (กดเมนูข้อ 2)') +
+    (hasPin ? '\n• สำรอง Admin PIN เดิม: ตั้งค่าไว้แล้ว' : '')
   );
 }
 
@@ -526,10 +567,11 @@ function doGet(e) {
       return jsonOut_({
         ok: true,
         service: 'nakhu-data-request',
-        version: '4.0.0',
+        version: '4.1.0',
         auth_mode: 'hosxp_login',
         auth_required: true,
         auth_configured: Boolean(hasPepper && authCount > 0),
+        hosxp_admin_enabled: true,
         webhook_configured: Boolean((props.getProperty('OPENBOT_WEBHOOK_SECRET') || '').trim()),
         admin_pin_configured: Boolean((props.getProperty('ADMIN_PIN_HASH') || '').trim()),
         server_time: formatThaiIso_(new Date())
@@ -713,13 +755,16 @@ function handleHosxpLogin_(body) {
   } catch (e) {}
 
   const staffItems = readStaffDirectory_();
-  const userProfile = buildUserProfile_(authRow, staffItems);
+  const lkPrefix = loginKey.slice(0, 24);
+  const isAdmin = isAdminLoginKeyPrefix_(lkPrefix);
+  const userProfile = buildUserProfile_(authRow, staffItems, isAdmin);
   const expSec = nowSec + CONFIG.SESSION_TTL_SEC;
   const sessionToken = issueSessionToken_({
-    lk: loginKey.slice(0, 24),
+    lk: lkPrefix,
     name: userProfile.full_name,
     pos: userProfile.position,
     dept: userProfile.department,
+    adm: isAdmin,
     iat: nowSec,
     exp: expSec
   }, sessionSecret);
@@ -738,11 +783,12 @@ function handleSessionCheck_(body) {
   const sess = verifySessionToken_(body.session_token, true);
   if (!sess.ok) return sess;
   const staffItems = readStaffDirectory_();
+  const isAdmin = isAdminLoginKeyPrefix_(String((sess.user && sess.user.lk) || ''));
   const userProfile = buildUserProfile_({
     full_name: sess.user.name,
     position: sess.user.pos,
     department: sess.user.dept
-  }, staffItems);
+  }, staffItems, isAdmin);
   return {
     ok: true,
     user: userProfile,
@@ -788,7 +834,7 @@ function isLoginKeyPrefixActive_(lkPrefix) {
   return false;
 }
 
-function buildUserProfile_(base, staffItems) {
+function buildUserProfile_(base, staffItems, isAdmin) {
   const name = cleanStr_(base.full_name);
   const key = name.toLowerCase();
   let matched = null;
@@ -806,7 +852,8 @@ function buildUserProfile_(base, staffItems) {
     department: cleanStr_(base.department || (matched && matched.department)),
     phone: cleanStr_(matched && matched.phone),
     delivery_channel: cleanStr_(matched && matched.delivery_channel),
-    delivery_contact: cleanStr_(matched && matched.delivery_contact)
+    delivery_contact: cleanStr_(matched && matched.delivery_contact),
+    is_admin: Boolean(isAdmin)
   };
 }
 
@@ -997,11 +1044,12 @@ function handleAuthenticatedList_(body) {
     });
   }
 
+  const viewerName = cleanStr_(sess.user && sess.user.name);
   return {
     ok: true,
     stats: stats,
     total_matched: items.length,
-    items: items.slice(0, limit).map(sanitizePublic_)
+    items: items.slice(0, limit).map(function (r) { return sanitizePublic_(r, viewerName); })
   };
 }
 
@@ -1015,9 +1063,10 @@ function handleAuthenticatedTrack_(body) {
   const found = all.find(function (r) { return String(r.request_id || '').toUpperCase() === id; });
   if (!found) return { ok: false, error: 'ไม่พบรหัสคำขอ ' + id };
   const logs = readAuditForRequest_(found.request_id);
+  const viewerName = cleanStr_(sess.user && sess.user.name);
   return {
     ok: true,
-    item: sanitizePublic_(found),
+    item: sanitizePublic_(found, viewerName),
     history: logs
   };
 }
@@ -1051,6 +1100,14 @@ function handleCreateRequest_(body) {
     if (!cleanStr_(body[key])) {
       return { ok: false, error: 'กรุณากรอก ' + label };
     }
+  }
+
+  if (cleanStr_(body.date_end) < cleanStr_(body.date_start)) {
+    return { ok: false, error: 'วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มต้น' };
+  }
+  const todayBkk = Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy-MM-dd');
+  if (cleanStr_(body.deadline) < todayBkk) {
+    return { ok: false, error: 'กำหนดส่งต้องไม่เป็นวันที่ผ่านมาแล้ว กรุณาเลือกวันนี้หรือวันถัดไป' };
   }
 
   const outputMode = cleanStr_(body.output_mode);
@@ -1127,15 +1184,15 @@ function handleCreateRequest_(body) {
       pdpa_approval_ref: cleanStr_(body.pdpa_approval_ref, 240)
     };
 
-    const row = REQUEST_HEADERS.map(function (h) { return record[h]; });
+    const row = REQUEST_HEADERS.map(function (h) { return safeSheetVal_(record[h]); });
     reqSheet.appendRow(row);
     const rowIdx = reqSheet.getLastRow();
 
     const phoneCol = REQUEST_HEADERS.indexOf('phone') + 1;
-    reqSheet.getRange(rowIdx, phoneCol).setNumberFormat('@').setValue(record.phone);
+    reqSheet.getRange(rowIdx, phoneCol).setNumberFormat('@').setValue(safeSheetVal_(record.phone));
     const contactCol = REQUEST_HEADERS.indexOf('delivery_contact') + 1;
     if (record.delivery_contact) {
-      reqSheet.getRange(rowIdx, contactCol).setNumberFormat('@').setValue(record.delivery_contact);
+      reqSheet.getRange(rowIdx, contactCol).setNumberFormat('@').setValue(safeSheetVal_(record.delivery_contact));
     }
 
     const authActor = cleanStr_(sess.user && sess.user.name) || record.requester_name;
@@ -1149,8 +1206,8 @@ function handleCreateRequest_(body) {
       'create',
       '',
       'pending',
-      authActor,
-      auditNote
+      safeSheetVal_(authActor),
+      safeSheetVal_(auditNote)
     ]);
 
     // Auto-save/update requester's phone & delivery preference in StaffDirectory
@@ -1170,7 +1227,7 @@ function handleCreateRequest_(body) {
       request_id: requestId,
       status: record.status,
       webhook_status: webhookStatus,
-      item: sanitizePublic_(record)
+      item: sanitizePublic_(record, authActor)
     };
   } finally {
     lock.releaseLock();
@@ -1274,16 +1331,16 @@ function readStaffDirectory_() {
   const values = sheet.getRange(2, 1, sheet.getLastRow() - 1, STAFF_HEADERS.length).getValues();
   const list = [];
   for (var i = 0; i < values.length; i++) {
-    const fullName = cleanStr_(values[i][0]);
+    const fullName = cleanStr_(unescapeSheetVal_(values[i][0]));
     const active = cleanStr_(values[i][6] || 'Y').toUpperCase();
     if (!fullName || active === 'N') continue;
     list.push({
       full_name: fullName,
-      position: cleanStr_(values[i][1]),
-      department: cleanStr_(values[i][2]),
-      phone: cleanStr_(values[i][3]),
-      delivery_channel: cleanStr_(values[i][4]),
-      delivery_contact: cleanStr_(values[i][5])
+      position: cleanStr_(unescapeSheetVal_(values[i][1])),
+      department: cleanStr_(unescapeSheetVal_(values[i][2])),
+      phone: cleanStr_(unescapeSheetVal_(values[i][3])),
+      delivery_channel: cleanStr_(unescapeSheetVal_(values[i][4])),
+      delivery_contact: cleanStr_(unescapeSheetVal_(values[i][5]))
     });
   }
   return list;
@@ -1297,22 +1354,22 @@ function learnStaffContact_(ss, record, nowStr) {
   if (lastRow >= 2) {
     const values = sheet.getRange(2, 1, lastRow - 1, STAFF_HEADERS.length).getValues();
     for (var i = 0; i < values.length; i++) {
-      if (cleanStr_(values[i][0]).toLowerCase() === targetKey) {
+      if (cleanStr_(unescapeSheetVal_(values[i][0])).toLowerCase() === targetKey) {
         const rowIdx = i + 2;
-        if (record.requester_position && !cleanStr_(values[i][1])) {
-          sheet.getRange(rowIdx, 2).setValue(record.requester_position);
+        if (record.requester_position && !cleanStr_(unescapeSheetVal_(values[i][1]))) {
+          sheet.getRange(rowIdx, 2).setValue(safeSheetVal_(record.requester_position));
         }
-        if (record.department && !cleanStr_(values[i][2])) {
-          sheet.getRange(rowIdx, 3).setValue(record.department);
+        if (record.department && !cleanStr_(unescapeSheetVal_(values[i][2]))) {
+          sheet.getRange(rowIdx, 3).setValue(safeSheetVal_(record.department));
         }
         if (record.phone) {
-          sheet.getRange(rowIdx, 4).setNumberFormat('@').setValue(record.phone);
+          sheet.getRange(rowIdx, 4).setNumberFormat('@').setValue(safeSheetVal_(record.phone));
         }
         if (record.delivery_channel) {
-          sheet.getRange(rowIdx, 5).setValue(record.delivery_channel);
+          sheet.getRange(rowIdx, 5).setValue(safeSheetVal_(record.delivery_channel));
         }
         if (record.delivery_contact) {
-          sheet.getRange(rowIdx, 6).setNumberFormat('@').setValue(record.delivery_contact);
+          sheet.getRange(rowIdx, 6).setNumberFormat('@').setValue(safeSheetVal_(record.delivery_contact));
         }
         sheet.getRange(rowIdx, 8).setValue(nowStr);
         return;
@@ -1320,37 +1377,45 @@ function learnStaffContact_(ss, record, nowStr) {
     }
   }
   sheet.appendRow([
-    record.requester_name,
-    record.requester_position,
-    record.department,
-    record.phone,
-    record.delivery_channel,
-    record.delivery_contact,
+    safeSheetVal_(record.requester_name),
+    safeSheetVal_(record.requester_position),
+    safeSheetVal_(record.department),
+    safeSheetVal_(record.phone),
+    safeSheetVal_(record.delivery_channel),
+    safeSheetVal_(record.delivery_contact),
     'Y',
     nowStr
   ]);
   const r = sheet.getLastRow();
-  sheet.getRange(r, 4).setNumberFormat('@').setValue(record.phone);
-  if (record.delivery_contact) sheet.getRange(r, 6).setNumberFormat('@').setValue(record.delivery_contact);
+  sheet.getRange(r, 4).setNumberFormat('@').setValue(safeSheetVal_(record.phone));
+  if (record.delivery_contact) sheet.getRange(r, 6).setNumberFormat('@').setValue(safeSheetVal_(record.delivery_contact));
 }
 
 /* ==================== ADMIN HANDLERS ==================== */
 
 function handleAdminVerify_(body) {
+  const auth = verifyAdminAuth_(body, 'admin_verify', '', '');
+  if (auth.ok) {
+    return {
+      ok: true,
+      via: auth.via,
+      actor_name: auth.actor_name || '',
+      pin_configured: true
+    };
+  }
   const props = PropertiesService.getScriptProperties();
   const hasPin = Boolean((props.getProperty('ADMIN_PIN_HASH') || '').trim());
-  if (!hasPin) {
+  if (!hasPin && !body.session_token) {
     return {
       ok: false,
       pin_configured: false,
-      error: 'ยังไม่ได้ตั้งค่า Admin PIN ใน Google Sheets (ตั้งได้ที่เมนู "ระบบขอข้อมูล รพ.นาคู > 3. ตั้งค่า Admin PIN")'
+      error: 'กรุณาเข้าสู่ระบบด้วยบัญชี HOSxP ของผู้ดูแลระบบ (manza)'
     };
   }
-  const auth = verifyAdminAuth_(body, 'admin_verify', '', '');
   return {
-    ok: auth.ok,
-    pin_configured: true,
-    error: auth.ok ? '' : 'รหัส Admin PIN ไม่ถูกต้อง'
+    ok: false,
+    pin_configured: hasPin,
+    error: auth.error || 'ไม่มีสิทธิ์ผู้ดูแลระบบ'
   };
 }
 
@@ -1358,7 +1423,6 @@ function handleUpdateStatus_(body) {
   const requestId = cleanStr_(body.request_id, 60).toUpperCase();
   const newStatus = cleanStr_(body.status, 30);
   const note = cleanStr_(body.status_note, 1000);
-  const decidedBy = cleanStr_(body.decided_by || 'ฝ่ายสารสนเทศ', 120);
 
   if (!requestId) return { ok: false, error: 'กรุณาระบุ request_id' };
   if (CONFIG.ALLOWED_STATUSES.indexOf(newStatus) === -1) {
@@ -1367,6 +1431,7 @@ function handleUpdateStatus_(body) {
 
   const authRes = verifyAdminAuth_(body, 'update_status', requestId, newStatus);
   if (!authRes.ok) return authRes;
+  const decidedBy = cleanStr_(body.decided_by || authRes.actor_name || 'ฝ่ายสารสนเทศ', 120);
 
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
@@ -1400,8 +1465,8 @@ function handleUpdateStatus_(body) {
 
     reqSheet.getRange(targetRowIdx, REQUEST_HEADERS.indexOf('updated_at') + 1).setValue(nowStr);
     reqSheet.getRange(targetRowIdx, REQUEST_HEADERS.indexOf('status') + 1).setValue(newStatus);
-    reqSheet.getRange(targetRowIdx, REQUEST_HEADERS.indexOf('status_note') + 1).setValue(note);
-    reqSheet.getRange(targetRowIdx, REQUEST_HEADERS.indexOf('decided_by') + 1).setValue(decidedBy);
+    reqSheet.getRange(targetRowIdx, REQUEST_HEADERS.indexOf('status_note') + 1).setValue(safeSheetVal_(note));
+    reqSheet.getRange(targetRowIdx, REQUEST_HEADERS.indexOf('decided_by') + 1).setValue(safeSheetVal_(decidedBy));
 
     auditSheet.appendRow([
       nowStr,
@@ -1409,8 +1474,8 @@ function handleUpdateStatus_(body) {
       'update_status',
       oldStatus,
       newStatus,
-      decidedBy + ' (' + authRes.via + ')',
-      note
+      safeSheetVal_(decidedBy + ' (' + authRes.via + ')'),
+      safeSheetVal_(note)
     ]);
 
     currentObj.updated_at = nowStr;
@@ -1458,6 +1523,23 @@ function handleRetryWebhook_(body) {
 
 function verifyAdminAuth_(body, action, requestId, status) {
   const props = PropertiesService.getScriptProperties();
+
+  // Mode 0 (Primary): Authenticated HOSxP Admin Session (e.g. 'manza' - zero extra PIN needed)
+  if (body.session_token) {
+    const sess = verifySessionToken_(body.session_token, true);
+    if (sess.ok && isAdminLoginKeyPrefix_(String((sess.user && sess.user.lk) || ''))) {
+      return {
+        ok: true,
+        via: 'hosxp-admin',
+        actor_name: cleanStr_(sess.user && sess.user.name) || 'ผู้ดูแลระบบ'
+      };
+    }
+    if (!body.auth && !body.admin_pin) {
+      return sess.ok
+        ? { ok: false, error: 'บัญชี HOSxP นี้ไม่มีสิทธิ์ผู้ดูแลระบบ (เฉพาะผู้ดูแลระบบเท่านั้น)' }
+        : sess;
+    }
+  }
 
   // Mode 1: HMAC-SHA256 signed request (used by OpenBot SQL agent / sync_hosxp_auth.py)
   if (body.auth && typeof body.auth === 'object') {
@@ -1795,17 +1877,17 @@ function readAuditForRequest_(requestId) {
   for (var i = 0; i < values.length; i++) {
     if (String(values[i][1] || '').trim().toUpperCase() === String(requestId).toUpperCase()) {
       const rawAction = String(values[i][2] || '');
-      const rawActor = String(values[i][5] || '');
+      const rawActor = unescapeSheetVal_(values[i][5]);
       const cleanActor = rawAction === 'create'
         ? maskName_(rawActor)
-        : rawActor.replace(/\s*\((openbot-hmac|web-admin-pin)\)\s*$/i, '');
+        : rawActor.replace(/\s*\((openbot-hmac|web-admin-pin|hosxp-admin)\)\s*$/i, '');
       logs.push({
         timestamp: formatCellDate_(values[i][0]),
         action: rawAction,
         old_status: String(values[i][3] || ''),
         new_status: String(values[i][4] || ''),
         actor: cleanActor,
-        note: String(values[i][6] || '')
+        note: unescapeSheetVal_(values[i][6])
       });
     }
   }
@@ -1822,13 +1904,17 @@ function rowToObject_(row) {
     } else if (key === 'deadline' || key === 'date_start' || key === 'date_end') {
       obj[key] = formatCellYmd_(val);
     } else {
-      obj[key] = val === null || val === undefined ? '' : String(val);
+      obj[key] = unescapeSheetVal_(val);
     }
   }
   return obj;
 }
 
-function sanitizePublic_(r) {
+function sanitizePublic_(r, viewerName) {
+  const isMine = Boolean(
+    viewerName &&
+    String(r.requester_name || '').trim().toLowerCase() === String(viewerName).trim().toLowerCase()
+  );
   return {
     request_id: r.request_id,
     created_at: r.created_at,
@@ -1837,15 +1923,18 @@ function sanitizePublic_(r) {
     status_note: r.status_note,
     decided_by: r.decided_by,
     requester_display: maskName_(r.requester_name),
+    is_mine: isMine,
     department: r.department,
     report_title: r.report_title,
     report_category: r.report_category,
     category_details: r.category_details,
     report_frequency: r.report_frequency,
     usage_scope: r.usage_scope,
+    compare_baseline: r.compare_baseline,
     deadline: r.deadline,
     file_format: r.file_format,
     output_mode: r.output_mode,
+    dimensions_or_columns: r.dimensions_or_columns,
     date_preset: r.date_preset,
     date_start: r.date_start,
     date_end: r.date_end,
@@ -1854,11 +1943,15 @@ function sanitizePublic_(r) {
     shift_filter: r.shift_filter,
     counting_unit: r.counting_unit,
     area_scope: r.area_scope,
+    area_detail: r.area_detail,
     icd_mode: r.icd_mode,
     icd_codes: r.icd_codes,
+    icd_match_type: r.icd_match_type,
     icd_exclude: r.icd_exclude,
     sex_filter: r.sex_filter,
-    pttype_filter: r.pttype_filter
+    age_filter: r.age_filter,
+    pttype_filter: r.pttype_filter,
+    vital_status_filter: r.vital_status_filter
   };
 }
 
@@ -1878,6 +1971,19 @@ function maskName_(fullName) {
   if (parts.length <= 1) return clean;
   const last = parts[parts.length - 1];
   return parts.slice(0, parts.length - 1).join(' ') + ' ' + last.charAt(0) + '.';
+}
+
+function safeSheetVal_(val) {
+  const s = val === null || val === undefined ? '' : String(val);
+  if (/^[=+\-@]/.test(s)) {
+    return "'" + s;
+  }
+  return s;
+}
+
+function unescapeSheetVal_(val) {
+  if (val === null || val === undefined) return '';
+  return String(val).replace(/^'([=+\-@])/, '$1');
 }
 
 function cleanStr_(val, maxLen) {
