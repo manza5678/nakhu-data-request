@@ -441,13 +441,37 @@
         cb.pttype.setItems(ptPresets.concat(ptItems));
       }
       if (cb.icdCodes || cb.icdExclude) {
-        const icdItems = (data.icd10 || []).map(([code, en, th]) => ({
-          value: code,
-          label: th || en || code,
-          code: code,
-          sub: th && en ? en : '',
-          search: `${code} ${en} ${th}`
-        }));
+        const ICD_ALIAS_RULES = [
+          [/^E1[0-4]/, 'DM diabetes เบาหวาน'],
+          [/^I1[0-5]/, 'HT HTN hypertension ความดัน ความดันโลหิตสูง'],
+          [/^J44/, 'COPD ปอดอุดกั้น ปอดอุดกั้นเรื้อรัง'],
+          [/^J45/, 'Asthma หืด หอบหืด'],
+          [/^N18/, 'CKD ไตเรื้อรัง โรคไต ไตวายเรื้อรัง'],
+          [/^E78/, 'DLP dyslipidemia ไขมัน ไขมันในเลือดสูง'],
+          [/^I2[0-5]/, 'ACS MI STEMI NSTEMI IHD หัวใจขาดเลือด กล้ามเนื้อหัวใจตาย'],
+          [/^I6[0-9]/, 'CVA Stroke หลอดเลือดสมอง อัมพฤกษ์ อัมพาต'],
+          [/^J0[0-6]/, 'URI หวัด ไข้หวัด ทางเดินหายใจส่วนบน'],
+          [/^J1[2-8]/, 'CAP Pneumonia ปอดอักเสบ ปอดบวม'],
+          [/^A1[5-9]/, 'TB tuberculosis วัณโรค'],
+          [/^A09/, 'AGE diarrhea ท้องเสีย อุจจาระร่วง'],
+          [/^(A90|A91|A97)/, 'DHF Dengue ไข้เลือดออก'],
+          [/^N390/, 'UTI ติดเชื้อทางเดินปัสสาวะ'],
+          [/^A4[01]/, 'Sepsis ติดเชื้อในกระแสเลือด'],
+          [/^C[0-9]{2}/, 'CA cancer มะเร็ง']
+        ];
+        const icdItems = (data.icd10 || []).map(([code, en, th]) => {
+          let alias = '';
+          for (let i = 0; i < ICD_ALIAS_RULES.length; i++) {
+            if (ICD_ALIAS_RULES[i][0].test(code)) alias += ' ' + ICD_ALIAS_RULES[i][1];
+          }
+          return {
+            value: code,
+            label: th || en || code,
+            code: code,
+            sub: th && en ? en : '',
+            search: `${code} ${en} ${th}${alias}`
+          };
+        });
         if (cb.icdCodes) cb.icdCodes.setItems(icdItems);
         if (cb.icdExclude) cb.icdExclude.setItems(icdItems);
       }
