@@ -1,5 +1,5 @@
 /**
- * Nakhu Hospital Data Request Portal v4.1 - Google Apps Script Backend
+ * Nakhu Hospital Data Request Portal v4.2 - Google Apps Script Backend
  * Storage: Google Sheets (Requests + AuditLog + StaffDirectory + hidden StaffAuth)
  * Auth: Mandatory HOSxP Login (Two-Layer Peppered PBKDF2-HMAC-SHA256 + Signed 12h Session Token)
  * Admin: Zero-PIN HOSxP Role-Based Admin (built-in HOSxP user hash for 'manza' + optional ScriptProperties admins)
@@ -21,6 +21,7 @@ const CONFIG = {
   AUTH_SHEET: 'StaffAuth',
   DEFAULT_WEBHOOK_URL: 'https://signal.openbot.run/v1/webhooks/91850758-3a6f-4cd4-90da-323f737143ed',
   WEBHOOK_EVENT_TYPE: 'data_request_created',
+  WEBHOOK_APPROVED_EVENT_TYPE: 'data_request_approved',
   TIMEZONE: 'Asia/Bangkok',
   ALLOWED_STATUSES: ['pending', 'approved', 'need_info', 'completed', 'rejected'],
   // SHA-256("nakhu-v4-u:<hosxp_username_lower>") of built-in HOSxP Admin accounts (includes 'manza')
@@ -567,12 +568,13 @@ function doGet(e) {
       return jsonOut_({
         ok: true,
         service: 'nakhu-data-request',
-        version: '4.1.0',
+        version: '4.2.0',
         auth_mode: 'hosxp_login',
         auth_required: true,
         auth_configured: Boolean(hasPepper && authCount > 0),
         hosxp_admin_enabled: true,
         webhook_configured: Boolean((props.getProperty('OPENBOT_WEBHOOK_SECRET') || '').trim()),
+        webhook_triggers: [CONFIG.WEBHOOK_EVENT_TYPE, CONFIG.WEBHOOK_APPROVED_EVENT_TYPE],
         admin_pin_configured: Boolean((props.getProperty('ADMIN_PIN_HASH') || '').trim()),
         server_time: formatThaiIso_(new Date())
       });
@@ -1483,11 +1485,24 @@ function handleUpdateStatus_(body) {
     currentObj.status_note = note;
     currentObj.decided_by = decidedBy;
 
+    // v4.2: Notify OpenBot when admin marks request as "กำลังจัดทำ" (approved) on web (skip openbot-hmac to avoid loops)
+    let webhookStatus = currentObj.webhook_status || '';
+    if (newStatus === 'approved' && oldStatus !== 'approved' && authRes.via !== 'openbot-hmac') {
+      const approvedPayload = Object.assign({}, currentObj, {
+        previous_status: oldStatus,
+        approved_via: authRes.via
+      });
+      webhookStatus = sendOpenBotWebhook_(approvedPayload, CONFIG.WEBHOOK_APPROVED_EVENT_TYPE);
+      currentObj.webhook_status = webhookStatus;
+      reqSheet.getRange(targetRowIdx, REQUEST_HEADERS.indexOf('webhook_status') + 1).setValue(webhookStatus);
+    }
+
     return {
       ok: true,
       request_id: requestId,
       old_status: oldStatus,
       new_status: newStatus,
+      webhook_status: webhookStatus,
       item: sanitizePublic_(currentObj)
     };
   } finally {
@@ -1511,9 +1526,12 @@ function handleRetryWebhook_(body) {
   for (var i = 0; i < values.length; i++) {
     if (String(values[i][0] || '').trim().toUpperCase() === requestId) {
       const obj = rowToObject_(values[i]);
-      const status = sendOpenBotWebhook_(obj);
+      const retryEventType = obj.status === 'approved'
+        ? CONFIG.WEBHOOK_APPROVED_EVENT_TYPE
+        : CONFIG.WEBHOOK_EVENT_TYPE;
+      const status = sendOpenBotWebhook_(obj, retryEventType);
       reqSheet.getRange(i + 2, REQUEST_HEADERS.indexOf('webhook_status') + 1).setValue(status);
-      return { ok: true, request_id: requestId, webhook_status: status };
+      return { ok: true, request_id: requestId, event_type: retryEventType, webhook_status: status };
     }
   }
   return { ok: false, error: 'ไม่พบรหัสคำขอ ' + requestId };
@@ -1588,7 +1606,7 @@ function verifyAdminAuth_(body, action, requestId, status) {
   return { ok: false, error: 'ไม่มีสิทธิ์ดำเนินการ (ต้องยืนยันตัวตนผู้ดูแล)' };
 }
 
-function sendOpenBotWebhook_(record) {
+function sendOpenBotWebhook_(record, eventType) {
   const props = PropertiesService.getScriptProperties();
   const url = (props.getProperty('OPENBOT_WEBHOOK_URL') || CONFIG.DEFAULT_WEBHOOK_URL).trim();
   const secret = (props.getProperty('OPENBOT_WEBHOOK_SECRET') || '').trim();
@@ -1599,9 +1617,10 @@ function sendOpenBotWebhook_(record) {
   try {
     const ts = String(Math.floor(Date.now() / 1000));
     const deliveryId = 'nakhu-' + String(record.request_id || 'req').replace(/[^A-Za-z0-9._:-]/g, '') + '-' + ts + '-' + Math.floor(Math.random() * 10000);
+    const typeStr = cleanStr_(eventType, 80) || CONFIG.WEBHOOK_EVENT_TYPE;
 
     const payloadObj = {
-      type: CONFIG.WEBHOOK_EVENT_TYPE,
+      type: typeStr,
       occurredAt: new Date().toISOString(),
       data: record
     };
