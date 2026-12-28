@@ -1,5 +1,5 @@
 /**
- * Nakhu Hospital Data Request Portal v4.2 - Google Apps Script Backend
+ * Nakhu Hospital Data Request Portal v4.3 - Google Apps Script Backend
  * Storage: Google Sheets (Requests + AuditLog + StaffDirectory + hidden StaffAuth)
  * Auth: Mandatory HOSxP Login (Two-Layer Peppered PBKDF2-HMAC-SHA256 + Signed 12h Session Token)
  * Admin: Zero-PIN HOSxP Role-Based Admin (built-in HOSxP user hash for 'manza' + optional ScriptProperties admins)
@@ -499,9 +499,8 @@ function showSystemStatus() {
   );
 }
 
-function testWebhookFromMenu() {
-  const ui = SpreadsheetApp.getUi();
-  const sample = {
+function buildTestWebhookRecord_() {
+  return {
     request_id: 'TEST-' + Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyyMMdd-HHmmss'),
     created_at: formatThaiIso_(new Date()),
     status: 'pending',
@@ -512,7 +511,7 @@ function testWebhookFromMenu() {
     email: '-',
     delivery_channel: 'ส่งทาง LINE',
     delivery_contact: '-',
-    report_title: '[TEST] ทดสอบการแจ้งเตือนจากระบบเว็บขอข้อมูล รพ.นาคู (v4.1)',
+    report_title: '[TEST] ทดสอบการแจ้งเตือนจากระบบเว็บขอข้อมูล รพ.นาคู (v4.3)',
     purpose: 'ทดสอบการส่ง Webhook ที่ลงนาม HMAC-SHA256 เข้า OpenBot',
     usage_scope: 'ใช้ภายในโรงพยาบาลนาคู',
     report_frequency: 'ขอครั้งเดียว (One-time)',
@@ -542,13 +541,17 @@ function testWebhookFromMenu() {
     pttype_filter: 'ทุกสิทธิการรักษา',
     vital_status_filter: 'ทั้งหมด',
     dimensions_or_columns: '',
-    extra_conditions: 'ข้อความทดสอบจากเมนู Google Sheets ไม่ต้องดึงข้อมูลจาก HOSxP',
+    extra_conditions: 'ข้อความทดสอบการเชื่อมต่อ ไม่ต้องดึงข้อมูลจาก HOSxP',
     approver_name: '-',
     approver_position: '-',
     pdpa_approval_ref: '',
     pdpa_acknowledged: 'true'
   };
-  const result = sendOpenBotWebhook_(sample);
+}
+
+function testWebhookFromMenu() {
+  const ui = SpreadsheetApp.getUi();
+  const result = sendOpenBotWebhook_(buildTestWebhookRecord_());
   ui.alert('ผลการทดสอบส่ง Webhook:\n' + result);
 }
 
@@ -568,7 +571,7 @@ function doGet(e) {
       return jsonOut_({
         ok: true,
         service: 'nakhu-data-request',
-        version: '4.2.0',
+        version: '4.3.0',
         auth_mode: 'hosxp_login',
         auth_required: true,
         auth_configured: Boolean(hasPepper && authCount > 0),
@@ -640,9 +643,11 @@ function doPost(e) {
       const authRes = verifyAdminAuth_(body, 'admin_list', '', '');
       if (!authRes.ok) return jsonOut_(authRes);
       const all = readAllRequests_().slice().reverse();
+      const props = PropertiesService.getScriptProperties();
       return jsonOut_({
         ok: true,
         auth_via: authRes.via,
+        webhook_configured: Boolean((props.getProperty('OPENBOT_WEBHOOK_SECRET') || '').trim()),
         stats: computeStats_(all),
         items: all
       });
@@ -665,6 +670,12 @@ function doPost(e) {
     }
     if (action === 'retry_webhook') {
       return jsonOut_(handleRetryWebhook_(body));
+    }
+    if (action === 'save_webhook_secret') {
+      return jsonOut_(handleSaveWebhookSecret_(body));
+    }
+    if (action === 'test_webhook') {
+      return jsonOut_(handleTestWebhook_(body));
     }
 
     return jsonOut_({ ok: false, error: 'Unknown POST action: ' + action });
@@ -1535,6 +1546,75 @@ function handleRetryWebhook_(body) {
     }
   }
   return { ok: false, error: 'ไม่พบรหัสคำขอ ' + requestId };
+}
+
+function handleSaveWebhookSecret_(body) {
+  const authRes = verifyAdminAuth_(body, 'save_webhook_secret', '', '');
+  if (!authRes.ok) return authRes;
+
+  const secret = cleanStr_(body.webhook_secret, 512);
+  if (!secret || secret.length < 16) {
+    return { ok: false, error: 'รหัส Signing Secret สั้นเกินไปหรือไม่ถูกต้อง กรุณาคัดลอกให้ครบจากหน้า Routines ของ OpenBot' };
+  }
+
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty('OPENBOT_WEBHOOK_SECRET', secret);
+  if (!props.getProperty('OPENBOT_WEBHOOK_URL')) {
+    props.setProperty('OPENBOT_WEBHOOK_URL', CONFIG.DEFAULT_WEBHOOK_URL);
+  }
+
+  try {
+    const ss = getSpreadsheet_();
+    const auditSheet = getOrCreateSheet_(ss, CONFIG.AUDIT_SHEET, AUDIT_HEADERS);
+    const actor = cleanStr_(authRes.actor_name || 'ผู้ดูแลระบบ', 120);
+    auditSheet.appendRow([
+      formatThaiIso_(new Date()),
+      'SYSTEM',
+      'save_webhook_secret',
+      '',
+      'configured',
+      safeSheetVal_(actor + ' (' + authRes.via + ')'),
+      'ตั้งค่า OpenBot Webhook Signing Secret ผ่านหน้าจัดการคำขอ'
+    ]);
+  } catch (e) {}
+
+  let testResult = '';
+  let testOk = false;
+  if (body.run_test !== false) {
+    testResult = sendOpenBotWebhook_(buildTestWebhookRecord_());
+    testOk = String(testResult).indexOf('sent:') === 0;
+  }
+
+  return {
+    ok: true,
+    webhook_configured: true,
+    test_result: testResult,
+    test_ok: testOk
+  };
+}
+
+function handleTestWebhook_(body) {
+  const authRes = verifyAdminAuth_(body, 'test_webhook', '', '');
+  if (!authRes.ok) return authRes;
+
+  const props = PropertiesService.getScriptProperties();
+  const hasSecret = Boolean((props.getProperty('OPENBOT_WEBHOOK_SECRET') || '').trim());
+  if (!hasSecret) {
+    return {
+      ok: false,
+      webhook_configured: false,
+      error: 'ยังไม่ได้บันทึกรหัส Signing Secret กรุณาวางรหัสก่อนทดสอบ'
+    };
+  }
+
+  const testResult = sendOpenBotWebhook_(buildTestWebhookRecord_());
+  const testOk = String(testResult).indexOf('sent:') === 0;
+  return {
+    ok: true,
+    webhook_configured: true,
+    test_result: testResult,
+    test_ok: testOk
+  };
 }
 
 /* ==================== ADMIN SECURITY & WEBHOOK ==================== */

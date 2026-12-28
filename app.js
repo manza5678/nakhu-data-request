@@ -1,4 +1,4 @@
-/* Nakhu Hospital Data Request Portal v5.0 - 5-step request form, HOSxP login, searchable lookups */
+/* Nakhu Hospital Data Request Portal v5.1 - 5-step request form, HOSxP login, OpenBot webhook setup */
 (function () {
   'use strict';
 
@@ -32,6 +32,7 @@
   let cachedAdminItems = [];
   let currentAdminPin = sessionStorage.getItem('nakhu_admin_pin') || '';
   let backendAdminPinConfigured = false;
+  let backendWebhookConfigured = null;
   let filterMineOnly = false;
   let currentSessionToken = '';
   let currentUser = null;
@@ -177,6 +178,12 @@
     if (!el.classList.contains('open')) return;
     el.classList.remove('open');
     document.body.classList.remove('modal-open');
+    if (id === 'webhook-modal') {
+      const inp = $('wh-secret-input');
+      if (inp) { inp.value = ''; inp.type = 'password'; }
+      const tog = $('btn-wh-toggle-secret');
+      if (tog) { tog.innerHTML = icon('eye'); tog.setAttribute('aria-pressed', 'false'); tog.setAttribute('aria-label', 'แสดงรหัส'); }
+    }
     if (modalReturnFocus && document.contains(modalReturnFocus)) modalReturnFocus.focus();
     modalReturnFocus = null;
   }
@@ -233,6 +240,7 @@
     if (!currentSessionToken) return;
     closeModal('admin-modal');
     closeModal('detail-modal');
+    closeModal('webhook-modal');
     const s = ev.state || { tab: location.hash.slice(1) || 'request', step: currentStep };
     if (s.tab === 'request') {
       setReceiptOpen(Boolean(s.receipt && lastReceiptId));
@@ -390,6 +398,8 @@
       const data = await apiGet({ action: 'ping' });
       if (!data || !data.ok) throw new Error('bad ping');
       backendAdminPinConfigured = Boolean(data.admin_pin_configured);
+      backendWebhookConfigured = Boolean(data.webhook_configured);
+      updateWebhookUi();
       if (data.auth_configured) set('online', 'ระบบพร้อมใช้งาน');
       else set('warn', 'ระบบพร้อมรับคำขอ', 'ยังเข้าสู่ระบบไม่ได้ กรุณาแจ้งฝ่ายสารสนเทศให้ปรับบัญชี HOSxP');
     } catch (e) {
@@ -755,6 +765,7 @@
     $('btn-admin-lock').classList.toggle('hidden', isHosxpAdmin || !unlocked);
     if (isHosxpAdmin) {
       $('am-by').value = displayName + ' (ฝ่ายสารสนเทศ รพ.นาคู)';
+      updateWebhookUi();
       loadAdminRequests(true);
     } else if (!unlocked) {
       $('admin-pending-pill').classList.add('hidden');
@@ -785,6 +796,7 @@
     clearStoredSessionToken();
     closeModal('admin-modal');
     closeModal('detail-modal');
+    closeModal('webhook-modal');
     currentUser = null;
     staffDirectory = [];
     cachedPublicItems = [];
@@ -1699,6 +1711,10 @@
       if (!data || !data.ok) throw new Error((data && data.error) || 'ไม่สามารถโหลดข้อมูลได้');
       cachedAdminItems = data.items || [];
       adminStats = Object.assign({ total: cachedAdminItems.length }, data.stats || {});
+      if (typeof data.webhook_configured === 'boolean') {
+        backendWebhookConfigured = data.webhook_configured;
+        updateWebhookUi();
+      }
       const pendingCount = adminStats.pending || 0;
       $('admin-pending-pill').textContent = String(pendingCount);
       $('admin-pending-pill').classList.toggle('hidden', pendingCount === 0);
@@ -1839,7 +1855,14 @@
       if (handleAuthRequired(res)) return;
       if (!res || !res.ok) throw new Error((res && res.error) || 'บันทึกไม่สำเร็จ');
       closeModal('admin-modal');
-      toast('บันทึกสถานะ ' + activeAdminReqId + ' แล้ว');
+      const whSt = String(res.webhook_status || '');
+      if (whSt.startsWith('sent:')) {
+        toast('บันทึกสถานะ ' + activeAdminReqId + ' และส่งแจ้งเตือน OpenBot แล้ว');
+      } else if ($('am-status').value === 'approved' && whSt.startsWith('not_configured')) {
+        toast('บันทึกสถานะ ' + activeAdminReqId + ' แล้ว (ยังไม่ตั้งค่าแจ้งเตือน OpenBot)');
+      } else {
+        toast('บันทึกสถานะ ' + activeAdminReqId + ' แล้ว');
+      }
       loadAdminRequests();
     } catch (e) {
       showAlert(errEl, e.message || e);
@@ -1867,6 +1890,134 @@
       toast('ส่งซ้ำไม่สำเร็จ: ' + (e.message || e));
     } finally {
       btn.disabled = false;
+    }
+  }
+
+  function updateWebhookUi() {
+    const banner = $('admin-wh-banner');
+    const dot = $('wh-btn-dot');
+    const lbl = $('wh-btn-label');
+    const badge = $('wh-modal-status-badge');
+    const testBtn = $('btn-wh-test');
+    if (banner) banner.classList.toggle('hidden', backendWebhookConfigured !== false);
+    if (dot) dot.className = 'conn-dot' + (backendWebhookConfigured === true ? ' online' : (backendWebhookConfigured === false ? ' warn' : ''));
+    if (lbl) lbl.textContent = backendWebhookConfigured === true ? 'แจ้งเตือน OpenBot: พร้อมใช้' : (backendWebhookConfigured === false ? 'ตั้งค่าแจ้งเตือน OpenBot' : 'แจ้งเตือน OpenBot');
+    if (badge) {
+      if (backendWebhookConfigured === true) {
+        badge.className = 'status-badge status-completed';
+        badge.textContent = 'เชื่อมต่อแล้ว พร้อมใช้งาน';
+      } else if (backendWebhookConfigured === false) {
+        badge.className = 'status-badge status-pending';
+        badge.textContent = 'ยังไม่ตั้งค่ารหัสจับคู่';
+      } else {
+        badge.className = 'status-badge';
+        badge.textContent = 'กำลังตรวจสอบ';
+      }
+    }
+    if (testBtn) testBtn.disabled = backendWebhookConfigured !== true;
+  }
+
+  function showWebhookModalMsg(cls, text) {
+    const box = $('wh-modal-msg');
+    const iconName = cls === 'success' ? 'check' : (cls === 'info' ? 'info' : 'alert');
+    box.className = 'alert ' + cls;
+    box.innerHTML = icon(iconName) + '<div>' + escapeHtml(text) + '</div>';
+  }
+
+  function formatWebhookTestOutcome(testResult, testOk, savedPrefix) {
+    const resStr = String(testResult || '');
+    if (testOk || resStr.startsWith('sent:')) {
+      return {
+        cls: 'success',
+        text: (savedPrefix ? 'บันทึกรหัสและ' : '') + 'เชื่อมต่อสำเร็จ ส่งข้อความทดสอบเข้าแชต OpenBot แล้ว ต่อไปคำขอใหม่และคำขอที่กด "กำลังจัดทำ" จะแจ้งเตือนอัตโนมัติ'
+      };
+    }
+    if (resStr.startsWith('http_401')) {
+      return {
+        cls: 'danger',
+        text: (savedPrefix ? 'บันทึกรหัสแล้ว แต่' : '') + 'ยืนยันตัวตนไม่ผ่าน (401) รหัส Signing Secret ไม่ตรงกับใน OpenBot กรุณาคัดลอกใหม่แล้วลองอีกครั้ง'
+      };
+    }
+    if (resStr.startsWith('http_503')) {
+      return {
+        cls: 'warn',
+        text: (savedPrefix ? 'บันทึกรหัสแล้ว แต่' : '') + 'ติดต่อ OpenBot บนเครื่องไม่ได้ชั่วคราว (503) กรุณาเปิดแอป OpenBot แล้วกดทดสอบอีกครั้ง'
+      };
+    }
+    return {
+      cls: 'warn',
+      text: (savedPrefix ? 'บันทึกรหัสแล้ว แต่ทดสอบไม่สำเร็จ: ' : 'ส่งทดสอบไม่สำเร็จ: ') + (resStr || 'ไม่ทราบสาเหตุ')
+    };
+  }
+
+  function openWebhookModal() {
+    updateWebhookUi();
+    $('wh-secret-input').value = '';
+    $('wh-modal-msg').className = 'alert hidden';
+    openModal('webhook-modal');
+    setTimeout(() => $('wh-secret-input').focus(), 60);
+  }
+
+  async function saveWebhookSecret() {
+    const secret = $('wh-secret-input').value.trim();
+    if (!secret || secret.length < 16) {
+      showWebhookModalMsg('danger', 'กรุณาวางรหัส Signing Secret ที่คัดลอกมาจากหน้า Routines ของ OpenBot ให้ครบถ้วน');
+      $('wh-secret-input').focus();
+      return;
+    }
+    const btn = $('btn-wh-save');
+    const testBtn = $('btn-wh-test');
+    btn.disabled = true;
+    testBtn.disabled = true;
+    btn.textContent = 'กำลังบันทึกและทดสอบ...';
+    showWebhookModalMsg('info', 'กำลังบันทึกรหัสลงระบบหลังบ้านและส่งข้อความทดสอบเข้า OpenBot...');
+    try {
+      const res = await apiPost({
+        action: 'save_webhook_secret',
+        session_token: currentSessionToken,
+        admin_pin: currentAdminPin,
+        webhook_secret: secret,
+        run_test: true
+      });
+      if (handleAuthRequired(res)) return;
+      if (!res || !res.ok) throw new Error((res && res.error) || 'บันทึกรหัสไม่สำเร็จ');
+      $('wh-secret-input').value = '';
+      backendWebhookConfigured = true;
+      updateWebhookUi();
+      const outcome = formatWebhookTestOutcome(res.test_result, res.test_ok, true);
+      showWebhookModalMsg(outcome.cls, outcome.text);
+      if (outcome.cls === 'success') toast('เชื่อมต่อแจ้งเตือน OpenBot สำเร็จแล้ว');
+    } catch (e) {
+      showWebhookModalMsg('danger', e.message || e);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'บันทึกและทดสอบแจ้งเตือน';
+      updateWebhookUi();
+    }
+  }
+
+  async function runWebhookTest() {
+    const btn = $('btn-wh-test');
+    btn.disabled = true;
+    btn.textContent = 'กำลังทดสอบ...';
+    showWebhookModalMsg('info', 'กำลังส่งข้อความทดสอบเข้าแชต OpenBot...');
+    try {
+      const res = await apiPost({
+        action: 'test_webhook',
+        session_token: currentSessionToken,
+        admin_pin: currentAdminPin
+      });
+      if (handleAuthRequired(res)) return;
+      if (!res || !res.ok) throw new Error((res && res.error) || 'ส่งทดสอบไม่สำเร็จ');
+      const outcome = formatWebhookTestOutcome(res.test_result, res.test_ok, false);
+      showWebhookModalMsg(outcome.cls, outcome.text);
+      if (outcome.cls === 'success') toast('ส่งข้อความทดสอบเข้า OpenBot แล้ว');
+    } catch (e) {
+      showWebhookModalMsg('danger', e.message || e);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'ทดสอบส่งอีกครั้ง';
+      updateWebhookUi();
     }
   }
 
@@ -2087,7 +2238,8 @@
     // Modals
     $('btn-close-modal').addEventListener('click', () => closeModal('detail-modal'));
     $('btn-close-admin-modal').addEventListener('click', () => closeModal('admin-modal'));
-    ['detail-modal', 'admin-modal'].forEach((id) => {
+    $('btn-close-webhook-modal').addEventListener('click', () => closeModal('webhook-modal'));
+    ['detail-modal', 'admin-modal', 'webhook-modal'].forEach((id) => {
       $(id).addEventListener('mousedown', (e) => { if (e.target === $(id)) closeModal(id); });
     });
     document.addEventListener('keydown', trapModalFocus);
@@ -2096,6 +2248,19 @@
     $('btn-admin-unlock').addEventListener('click', unlockAdmin);
     $('a-pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') unlockAdmin(); });
     $('btn-admin-refresh').addEventListener('click', () => loadAdminRequests(false));
+    $('btn-webhook-setup').addEventListener('click', openWebhookModal);
+    $('btn-wh-banner-open').addEventListener('click', openWebhookModal);
+    $('btn-wh-toggle-secret').addEventListener('click', () => {
+      const inp = $('wh-secret-input');
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      $('btn-wh-toggle-secret').innerHTML = icon(show ? 'eye-off' : 'eye');
+      $('btn-wh-toggle-secret').setAttribute('aria-pressed', String(show));
+      $('btn-wh-toggle-secret').setAttribute('aria-label', show ? 'ซ่อนรหัส' : 'แสดงรหัส');
+    });
+    $('wh-secret-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveWebhookSecret(); } });
+    $('btn-wh-save').addEventListener('click', saveWebhookSecret);
+    $('btn-wh-test').addEventListener('click', runWebhookTest);
     $('a-search').addEventListener('input', renderAdminTable);
     $('btn-admin-lock').addEventListener('click', () => {
       if (currentUser && currentUser.is_admin) return;

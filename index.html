@@ -6,14 +6,14 @@
   <title>ระบบคำขอข้อมูล | โรงพยาบาลนาคู จังหวัดกาฬสินธุ์</title>
   <meta name="description" content="ระบบยื่นคำขอข้อมูลและติดตามสถานะรายงานสารสนเทศทางการแพทย์ โรงพยาบาลนาคู จังหวัดกาฬสินธุ์">
   <meta name="theme-color" content="#2f4bff">
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=5.0.0">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=5.1.0">
   <script>
     try { document.documentElement.setAttribute('data-theme', localStorage.getItem('nakhu_theme_v1') || 'light'); } catch (e) {}
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600&family=Mitr:wght@500;600&display=swap">
-  <link rel="stylesheet" href="styles.css?v=5.0.0">
+  <link rel="stylesheet" href="styles.css?v=5.1.0">
 </head>
 <body>
   <!-- Icon sprite -->
@@ -99,7 +99,7 @@
   <header class="topbar hidden" id="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#request" onclick="switchTab('request');return false;">
-        <img class="brand-logo" src="icon.svg?v=5.0.0" alt="" width="38" height="38">
+        <img class="brand-logo" src="icon.svg?v=5.1.0" alt="" width="38" height="38">
         <span class="brand-text">
           <span class="brand-title">ระบบคำขอข้อมูล</span>
           <span class="brand-sub">โรงพยาบาลนาคู จังหวัดกาฬสินธุ์</span>
@@ -127,7 +127,7 @@
     <section id="auth-gate" class="auth-gate">
       <div class="auth-art">
         <div class="auth-brand">
-          <img src="icon.svg?v=5.0.0" alt="" width="42" height="42">
+          <img src="icon.svg?v=5.1.0" alt="" width="42" height="42">
           <span>โรงพยาบาลนาคู</span>
         </div>
         <p class="auth-slogan">ขอข้อมูลง่าย<br>ตามงานได้ทุกขั้น</p>
@@ -883,10 +883,18 @@
             </div>
             <svg class="hero-art" viewBox="0 0 330 230" aria-hidden="true" focusable="false"><use href="#art-mascot" x="54" y="4" width="226" height="217"/><use href="#art-tick" x="244" y="96" width="82" height="82"/><g color="#fff"><use href="#art-spark" x="16" y="48" width="34" height="34"/></g></svg>
           </div>
+          <div id="admin-wh-banner" class="alert warn wh-banner hidden">
+            <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+            <div class="wh-banner-body">
+              <div><strong>ยังไม่ได้เชื่อมแจ้งเตือนเข้า OpenBot</strong> คำขอใหม่และคำขอที่กด "กำลังจัดทำ" จะยังไม่เด้งเตือนในแชต</div>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-wh-banner-open">ตั้งค่าแจ้งเตือนตอนนี้</button>
+            </div>
+          </div>
           <div class="panel">
             <div class="status-tabs" id="a-status-tabs" role="group" aria-label="กรองตามสถานะ"></div>
             <div class="toolbar">
               <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="a-search" aria-label="ค้นหาคำขอ" placeholder="ค้นหารหัส ชื่อผู้ขอ เบอร์โทร ชื่อรายงาน หรือรหัสโรค"></label>
+              <button type="button" class="btn btn-secondary" id="btn-webhook-setup"><span class="conn-dot" id="wh-btn-dot"></span><span id="wh-btn-label">แจ้งเตือน OpenBot</span></button>
               <button type="button" class="btn btn-secondary" id="btn-admin-refresh"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>รีเฟรช</button>
               <button type="button" class="btn btn-secondary hidden" id="btn-admin-lock">ออกจากหน้าผู้ดูแล</button>
             </div>
@@ -903,7 +911,7 @@
       </section>
 
       <footer class="site-footer">
-        <p>ฝ่ายสารสนเทศ โรงพยาบาลนาคู จังหวัดกาฬสินธุ์ <span class="ver">เวอร์ชัน 5.0</span></p>
+        <p>ฝ่ายสารสนเทศ โรงพยาบาลนาคู จังหวัดกาฬสินธุ์ <span class="ver">เวอร์ชัน 5.1</span></p>
         <p class="sys-line" id="api-status-badge"><span class="conn-dot" id="api-dot"></span><span id="api-status-text">กำลังตรวจสอบการเชื่อมต่อ</span></p>
         <p class="sys-line" id="lookup-status-badge">กำลังโหลดรายการค้นหา</p>
       </footer>
@@ -974,10 +982,46 @@
     </div>
   </div>
 
+  <!-- OpenBot Webhook Setup Modal -->
+  <div class="modal-backdrop" id="webhook-modal" role="dialog" aria-modal="true" aria-labelledby="wh-modal-title">
+    <div class="modal-box modal-sm">
+      <div class="modal-head">
+        <div>
+          <div class="req-code">การแจ้งเตือนอัตโนมัติ</div>
+          <h2 id="wh-modal-title">ตั้งค่าแจ้งเตือนเข้า OpenBot</h2>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-webhook-modal" aria-label="ปิด"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="wh-status-row">
+          <span>สถานะปัจจุบัน</span>
+          <span class="status-badge" id="wh-modal-status-badge">กำลังตรวจสอบ</span>
+        </div>
+        <ol class="wh-steps">
+          <li>เปิดแอป <strong>OpenBot</strong> ไปที่แผงตั้งค่าด้านข้างแชต <strong>SQL</strong> &gt; <strong>Routines</strong> &gt; เลือก <strong>รับคำขอข้อมูล รพ.นาคู (Data Request)</strong></li>
+          <li>กดสร้างและคัดลอก <strong>Signing Secret</strong> แล้วนำมาวางในช่องด้านล่าง จากนั้นกด <strong>บันทึกและทดสอบแจ้งเตือน</strong></li>
+        </ol>
+        <div class="field">
+          <label for="wh-secret-input">รหัสจับคู่ (OpenBot Signing Secret)</label>
+          <div class="pw-wrap">
+            <input type="password" id="wh-secret-input" autocomplete="off" spellcheck="false" placeholder="วาง Signing Secret ที่คัดลอกมาจาก OpenBot">
+            <button type="button" class="pw-toggle" id="btn-wh-toggle-secret" aria-label="แสดงรหัส" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button>
+          </div>
+          <div class="hint">ระบบเก็บรหัสนี้ไว้ฝั่งหลังบ้าน (Script Properties) เท่านั้น ไม่บันทึกใน Google Sheets และไม่แสดงกลับบนหน้าเว็บ</div>
+        </div>
+        <div id="wh-modal-msg" class="alert hidden" role="alert"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" id="btn-wh-test">ทดสอบส่งอีกครั้ง</button>
+        <button type="button" class="btn btn-primary" id="btn-wh-save">บันทึกและทดสอบแจ้งเตือน</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="config.js?v=5.0.0"></script>
-  <script src="combobox.js?v=5.0.0"></script>
-  <script src="app.js?v=5.0.0"></script>
+  <script src="config.js?v=5.1.0"></script>
+  <script src="combobox.js?v=5.1.0"></script>
+  <script src="app.js?v=5.1.0"></script>
 </body>
 </html>
