@@ -1,4 +1,4 @@
-/* Nakhu Hospital Data Request Portal v5.1 - 5-step request form, HOSxP login, OpenBot webhook setup */
+/* Nakhu Hospital Data Request Portal v5.2 - entry acknowledgement and private tracking */
 (function () {
   'use strict';
 
@@ -23,14 +23,21 @@
   const LAST_STEP = STEP_TITLES.length;
 
   const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-  const RECENT_KEY = 'nakhu_recent_request_ids_v1';
   const THEME_KEY = 'nakhu_theme_v1';
-  const RECENT_PHONES_KEY = 'nakhu_recent_phones_v4';
   const SESSION_KEY = 'nakhu_hosxp_session_v4';
+  const notice = document.getElementById('entry-notice');
+  const noticeVersion = notice.dataset.version;
+  let acknowledged = false;
+  let sessionEpoch = 0;
+  let expiryTimer;
+  let recentIds = [];
+  let trackOpenSequence = 0;
+  let requesterName = '';
+  let approverName = '';
 
   let cachedPublicItems = [];
   let cachedAdminItems = [];
-  let currentAdminPin = sessionStorage.getItem('nakhu_admin_pin') || '';
+  let currentAdminPin = '';
   let backendAdminPinConfigured = false;
   let backendWebhookConfigured = null;
   let filterMineOnly = false;
@@ -169,6 +176,8 @@
     const el = $(id);
     if (!el.classList.contains('open')) modalReturnFocus = document.activeElement;
     el.classList.add('open');
+    const body = el.querySelector('.modal-body');
+    if (body) body.scrollTop = 0;
     document.body.classList.add('modal-open');
     el.querySelector('.modal-head .icon-btn').focus();
   }
@@ -177,6 +186,7 @@
     const el = $(id);
     if (!el.classList.contains('open')) return;
     el.classList.remove('open');
+    if (id === 'detail-modal') trackOpenSequence++;
     document.body.classList.remove('modal-open');
     if (id === 'webhook-modal') {
       const inp = $('wh-secret-input');
@@ -372,6 +382,13 @@
 
   async function apiPost(payload) {
     if (!API_URL) throw new Error('ยังไม่ได้ตั้งค่า API_URL ใน config.js');
+    if (!acknowledged) throw new Error('กรุณาอ่านข้อควรทราบก่อนเข้าใช้');
+    const epoch = sessionEpoch;
+    const isEntry = ['hosxp_login', 'session_check'].includes(payload.action);
+    if (isEntry) {
+      payload.notice_version = noticeVersion;
+      payload.notice_acknowledged = true;
+    }
     const res = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -379,7 +396,12 @@
       redirect: 'follow'
     });
     if (!res.ok) throw new Error('เซิร์ฟเวอร์ตอบกลับสถานะ ' + res.status);
-    return res.json();
+    const result = await res.json();
+    if (epoch !== sessionEpoch) throw new Error('สิ้นสุดการเข้าใช้รอบนี้แล้ว');
+    if (isEntry && result.ok && result.notice_version !== noticeVersion) {
+      throw new Error('ระบบกำลังปรับปรุงข้อควรทราบ กรุณาโหลดหน้าใหม่หรือติดต่อฝ่ายสารสนเทศ');
+    }
+    return result;
   }
 
   async function checkBackendStatus() {
@@ -400,8 +422,9 @@
       backendAdminPinConfigured = Boolean(data.admin_pin_configured);
       backendWebhookConfigured = Boolean(data.webhook_configured);
       updateWebhookUi();
-      if (data.auth_configured) set('online', 'ระบบพร้อมใช้งาน');
-      else set('warn', 'ระบบพร้อมรับคำขอ', 'ยังเข้าสู่ระบบไม่ได้ กรุณาแจ้งฝ่ายสารสนเทศให้ปรับบัญชี HOSxP');
+      if (data.notice_version !== noticeVersion) set('warn', 'ระบบกำลังปรับปรุง กรุณาโหลดหน้าเว็บใหม่');
+      else if (data.auth_configured) set('online', 'ระบบพร้อมใช้งาน');
+      else set('warn', 'ยังเข้าสู่ระบบไม่ได้ กรุณาแจ้งฝ่ายสารสนเทศให้ปรับบัญชี HOSxP');
     } catch (e) {
       set('warn', 'เชื่อมต่อระบบไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต');
     }
@@ -440,12 +463,12 @@
     const multiHint = 'เลือกได้หลายรายการ หรือพิมพ์เองแล้วกด Enter';
 
     make('name', 'f-name', {
-      footerHint: 'เลือกชื่อแล้วระบบจะเติมตำแหน่ง หน่วยงาน และเบอร์โทรให้',
+      footerHint: 'เลือกชื่อแล้วระบบจะเติมตำแหน่งและหน่วยงานให้',
       onSelect: (it) => applyStaffMemberToRequester(it.raw, false)
     });
     make('position', 'f-position', { footerHint: customHint });
     make('dept', 'f-dept', { footerHint: customHint });
-    make('phone', 'f-phone', { footerHint: 'เบอร์ที่เคยใช้บนเครื่องนี้จะแสดงให้เลือก' });
+    make('phone', 'f-phone', { footerHint: 'กรอกเบอร์สำหรับติดต่อผู้ขอ' });
     make('referHosp', 'f-refer-hosp', { footerHint: 'เรียงตามโรงพยาบาลที่ส่งต่อบ่อย' });
     make('clinDetail', 'f-clin-detail', { mode: 'multi', footerHint: multiHint });
     make('clinicDetail', 'f-clinic-detail', { mode: 'multi', footerHint: multiHint });
@@ -467,7 +490,8 @@
     make('approverName', 'f-approver-name', {
       footerHint: 'เลือกชื่อแล้วระบบจะเติมตำแหน่งให้',
       onSelect: (it) => {
-        if (it && it.raw && it.raw.position && cb.approverPos) cb.approverPos.setValue(it.raw.position);
+        approverName = it.value;
+        if (cb.approverPos) cb.approverPos.setValue(it.raw.position || '', true);
       }
     });
     make('approverPos', 'f-approver-pos', { footerHint: customHint });
@@ -494,6 +518,7 @@
 
   function applyStaffMemberToRequester(st, silent) {
     if (!st) return;
+    requesterName = st.full_name || '';
     if (cb.name) cb.name.setValue(st.full_name || '', true);
     if (cb.position) cb.position.setValue(st.position || '', true);
     if (cb.dept) cb.dept.setValue(st.department || '', true);
@@ -502,8 +527,8 @@
     if (cb.phone) cb.phone.setValue(st.phone || '', true);
     else $('f-phone').value = st.phone || '';
     $('phone-hint').textContent = st.phone
-      ? 'เติมจากสมุดรายชื่อ รพ. แล้ว แก้ไขได้หากเปลี่ยนเบอร์'
-      : 'ยังไม่มีเบอร์ในระบบ กรอกครั้งนี้แล้วระบบจะจำไว้ให้';
+      ? 'เติมจากคำขอของคุณแล้ว ตรวจสอบเบอร์ก่อนส่ง'
+      : 'กรอกเบอร์ที่ติดต่อผู้ขอได้';
 
     if (st.delivery_channel) {
       setRadioValue('delivery_channel', st.delivery_channel);
@@ -689,12 +714,19 @@
     const mapped = staffDirectory.map((s) => ({
       value: s.full_name,
       label: s.full_name,
-      sub: [s.position, s.department, s.phone ? 'โทร ' + s.phone : ''].filter(Boolean).join(' • '),
-      search: `${s.full_name} ${s.position} ${s.department} ${s.phone}`,
-      raw: s
+      sub: [s.position, s.department].filter(Boolean).join(' • '),
+      search: `${s.full_name} ${s.position} ${s.department}`,
+      raw: { full_name: s.full_name, position: s.position, department: s.department }
     }));
     if (cb.name) cb.name.setItems(mapped);
     if (cb.approverName) cb.approverName.setItems(mapped);
+    if (!mapped.length) {
+      [cb.name, cb.approverName].filter(Boolean).forEach((box) => {
+        box.close();
+        box.filtered = [];
+        box.menu.replaceChildren();
+      });
+    }
   }
 
   function readStoredSessionToken() {
@@ -720,9 +752,9 @@
       token,
       expMs: Date.now() + (Number(expiresInSec || 43200) * 1000)
     });
-    sessionStorage.removeItem(SESSION_KEY);
-    localStorage.removeItem(SESSION_KEY);
     try {
+      sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(SESSION_KEY);
       if (remember) localStorage.setItem(SESSION_KEY, record);
       else sessionStorage.setItem(SESSION_KEY, record);
     } catch (e) {}
@@ -743,12 +775,48 @@
     $('auth-checking-box').classList.add('hidden');
   }
 
-  function enterAuthenticatedApp(user, staffItems) {
+  function showNotice() {
+    const review = acknowledged;
+    $('notice-decline').classList.toggle('hidden', review);
+    $('notice-confirm').textContent = review ? 'ปิด' : 'รับทราบและเข้าใช้';
+    notice.querySelector('details').open = false;
+    if (!notice.open) notice.showModal();
+    notice.querySelector('.notice-content').scrollTop = 0;
+    $('notice-title').focus({ preventScroll: true });
+  }
+
+  function declineNotice() {
+    if (notice.open) notice.close();
+    if (acknowledged) return;
+    clearStoredSessionToken();
+    $('entry-locked').classList.remove('hidden');
+    $('entry-locked').querySelector('button').focus();
+  }
+
+  function confirmNotice() {
+    notice.close();
+    if (acknowledged) return;
+    acknowledged = true;
+    $('entry-locked').classList.add('hidden');
+    restoreExistingSession();
+  }
+
+  function enterAuthenticatedApp(user, staffItems, expiresInSec) {
+    if (!acknowledged || !currentSessionToken || !user || !(Number(expiresInSec) > 0)) {
+      exitToLoginGate('กรุณาเข้าสู่ระบบใหม่');
+      return;
+    }
+    clearTimeout(expiryTimer);
+    expiryTimer = setTimeout(() => exitToLoginGate('หมดเวลาเข้าใช้ กรุณาเข้าสู่ระบบใหม่'), Number(expiresInSec) * 1000);
     currentUser = user || null;
     setStaffDirectoryItems(staffItems || []);
     setShellVisible(true);
 
     const isHosxpAdmin = Boolean(user && user.is_admin);
+    $('btn-filter-mine').classList.toggle('hidden', !isHosxpAdmin);
+    $('tracking-scope').textContent = isHosxpAdmin
+      ? 'ผู้ดูแลดูได้ทุกคำขอ ปุ่มเฉพาะของฉันจะแสดงใบที่ยื่นด้วยบัญชีนี้หลังปรับระบบ'
+      : 'ติดตามคำขอที่ยื่นด้วยบัญชีนี้ หากไม่พบใบเดิม ให้แจ้งรหัสคำขอกับฝ่ายสารสนเทศ';
     const displayName = (user && user.full_name) || 'เจ้าหน้าที่ รพ.นาคู';
     $('top-user-name').textContent = displayName;
     $('top-user-name').title = [displayName, user && user.position, user && user.department, isHosxpAdmin ? 'ผู้ดูแลระบบ' : '']
@@ -772,7 +840,7 @@
     }
 
     loadHosxpLookups();
-    renderRecentPhones();
+    if (cb.phone) cb.phone.setItems([]);
     if (currentUser) applyStaffMemberToRequester(currentUser, true);
 
     const hashTab = location.hash.slice(1);
@@ -792,17 +860,40 @@
     window.scrollTo(0, 0);
   }
 
-  function exitToLoginGate(errorMsg) {
-    clearStoredSessionToken();
+  function exitToLoginGate(errorMsg, keepNotice = false, preserveOtherTab = false) {
+    sessionEpoch++;
+    trackOpenSequence++;
+    clearTimeout(expiryTimer);
+    acknowledged = keepNotice;
+    if (preserveOtherTab) currentSessionToken = '';
+    else clearStoredSessionToken();
+    if (notice.open) notice.close();
     closeModal('admin-modal');
     closeModal('detail-modal');
     closeModal('webhook-modal');
     currentUser = null;
-    staffDirectory = [];
+    setStaffDirectoryItems([]);
     cachedPublicItems = [];
     cachedAdminItems = [];
     currentAdminPin = '';
-    sessionStorage.removeItem('nakhu_admin_pin');
+    try { sessionStorage.removeItem('nakhu_admin_pin'); } catch (e) {}
+    recentIds = [];
+    lastReceiptId = activeAdminReqId = '';
+    publicStats = {};
+    adminStats = {};
+    trackStatus = adminStatus = 'all';
+    filterMineOnly = false;
+    $('btn-filter-mine').setAttribute('aria-pressed', 'false');
+    ['t-search', 'a-search', 'a-pin', 'am-note', 'am-by'].forEach((id) => $(id).value = '');
+    ['live-summary', 'track-tbody', 'admin-tbody', 'am-spec-box', 'my-recent-chips',
+      'm-title', 'm-id', 'm-body', 'am-title', 'am-id', 'receipt-details', 'receipt-id',
+      'receipt-delivery-step', 'top-user-name', 't-status-tabs', 'a-status-tabs'].forEach((id) => $(id).replaceChildren());
+    $('top-user-name').title = '';
+    $('t-dept').innerHTML = '<option value="all">ทุกหน่วยงาน</option>';
+    $('my-recent-box').classList.add('hidden');
+    $('track-alert').classList.add('hidden');
+    setReceiptOpen(false);
+    resetRequestForm();
 
     $('admin-panel').classList.add('hidden');
     $('admin-lock-card').classList.remove('hidden');
@@ -810,13 +901,21 @@
     $('admin-pending-pill').classList.add('hidden');
     showTab('request');
     setShellVisible(false);
-    $('login-form').classList.remove('hidden');
-    $('login-password').value = '';
+    $('entry-locked').classList.toggle('hidden', keepNotice);
+    $('login-form').classList.toggle('hidden', !keepNotice);
+    $('login-form').reset();
+    $('login-username').value = $('login-password').value = '';
+    $('login-password').type = 'password';
+    $('btn-toggle-pw').setAttribute('aria-pressed', 'false');
+    $('btn-toggle-pw').setAttribute('aria-label', 'แสดงรหัสผ่าน');
+    $('btn-toggle-pw').innerHTML = icon('eye');
 
     const errEl = $('login-error');
     if (errorMsg) showAlert(errEl, errorMsg);
     else errEl.classList.add('hidden');
-    setTimeout(() => { try { $('login-username').focus(); } catch (e) {} }, 60);
+    if (keepNotice) $('login-username').focus({ preventScroll: true });
+    else if (errorMsg) showNotice();
+    else $('entry-locked').querySelector('button').focus({ preventScroll: true });
   }
 
   function handleAuthRequired(res) {
@@ -829,6 +928,8 @@
 
   async function handleLoginSubmit(ev) {
     ev.preventDefault();
+    if (!acknowledged) { showNotice(); return; }
+    if ($('btn-login-submit').disabled) return;
     const errEl = $('login-error');
     errEl.classList.add('hidden');
     const username = $('login-username').value.trim();
@@ -852,7 +953,7 @@
       currentSessionToken = res.session_token;
       saveStoredSessionToken(res.session_token, remember, res.expires_in_sec);
       $('login-password').value = '';
-      enterAuthenticatedApp(res.user, res.staff_directory);
+      enterAuthenticatedApp(res.user, res.staff_directory, res.expires_in_sec);
       toast('ยินดีต้อนรับ ' + ((res.user && res.user.full_name) || username));
     } catch (e) {
       showAlert(errEl, e.message || e);
@@ -864,9 +965,11 @@
   }
 
   async function restoreExistingSession() {
+    if (!acknowledged) return;
     const stored = readStoredSessionToken();
     if (!stored) {
-      exitToLoginGate('');
+      $('login-form').classList.remove('hidden');
+      $('login-username').focus({ preventScroll: true });
       return;
     }
     $('auth-checking-box').classList.remove('hidden');
@@ -877,43 +980,10 @@
         throw new Error((res && res.error) || 'เซสชันหมดอายุ');
       }
       currentSessionToken = stored;
-      enterAuthenticatedApp(res.user, res.staff_directory);
+      enterAuthenticatedApp(res.user, res.staff_directory, res.expires_in_sec);
     } catch (e) {
-      exitToLoginGate('');
+      exitToLoginGate('เปิดรอบเดิมไม่ได้ กรุณาเข้าสู่ระบบใหม่', true);
     }
-  }
-
-  /* ==================== DEVICE RECENT PHONES MEMORY ==================== */
-  function loadRecentPhones() {
-    try {
-      const list = JSON.parse(localStorage.getItem(RECENT_PHONES_KEY) || '[]');
-      return Array.isArray(list) ? list : [];
-    } catch (e) {
-      return [];
-    }
-  }
-
-  function saveRecentPhone(phone) {
-    if (!phone) return;
-    try {
-      const prev = loadRecentPhones();
-      const next = [phone, ...prev.filter((x) => x !== phone)].slice(0, 6);
-      localStorage.setItem(RECENT_PHONES_KEY, JSON.stringify(next));
-      renderRecentPhones();
-    } catch (e) {}
-  }
-
-  function renderRecentPhones() {
-    if (!cb.phone) return;
-    const phones = loadRecentPhones();
-    if (currentUser && currentUser.phone && !phones.includes(currentUser.phone)) {
-      phones.unshift(currentUser.phone);
-    }
-    cb.phone.setItems(phones.map((p) => ({
-      value: p,
-      label: p,
-      badge: currentUser && p === currentUser.phone ? 'เบอร์ในสมุด รพ.' : 'เบอร์ที่เคยใช้'
-    })));
   }
 
   function getActiveDatePresetLabel() {
@@ -1119,6 +1189,8 @@
     $('panel-summary').classList.toggle('hidden', isInd);
     $('panel-individual').classList.toggle('hidden', !isInd);
     $('pdpa-ack-wrap').classList.toggle('hidden', !isInd);
+    if (!isInd) $('f-pdpa-ack').checked = false;
+    updateApprovalMemo();
 
     // Approver required strictly for individual_list (PDPA), optional for summary_only
     $('req-approver-1').classList.toggle('hidden', !isInd);
@@ -1188,11 +1260,18 @@
     return v;
   }
 
+  function updateApprovalMemo() {
+    const hasMemo = $('f-pdpa-approval-type').value === 'มีบันทึกข้อความอนุมัติแล้ว';
+    $('f-pdpa-memo-no').required = hasMemo;
+    $('memo-requirement').textContent = hasMemo ? '* จำเป็น' : 'ระบุเมื่อมีบันทึกอนุมัติ';
+    $('memo-requirement').className = hasMemo ? 'req' : 'opt';
+  }
+
   function getPdpaApprovalRefValue() {
     if (getRadioValue('output_mode') !== 'individual_list') return '';
     const t = $('f-pdpa-approval-type').value;
     const no = $('f-pdpa-memo-no').value.trim();
-    return no ? `${t} (เลขที่: ${no})` : t;
+    return t && no ? `${t} (เลขที่: ${no})` : t;
   }
 
   /** Groups a payload into the same four sections as the form steps */
@@ -1336,7 +1415,7 @@
       approver_name: cb.approverName ? cb.approverName.getValue() : $('f-approver-name').value.trim(),
       approver_position: cb.approverPos ? cb.approverPos.getValue() : $('f-approver-pos').value.trim(),
       pdpa_approval_ref: getPdpaApprovalRefValue(),
-      pdpa_acknowledged: mode === 'individual_list' ? $('f-pdpa-ack').checked : true
+      pdpa_acknowledged: mode === 'individual_list' && $('f-pdpa-ack').checked
     };
   }
 
@@ -1382,6 +1461,8 @@
 
     if (p.output_mode === 'individual_list') {
       need(!p.dimensions_or_columns.length, 4, 'grp-cols', 'กรุณาเลือกอย่างน้อย 1 คอลัมน์');
+      need(!$('f-pdpa-approval-type').value, 4, 'f-pdpa-approval-type', 'กรุณาเลือกสถานะการอนุมัติของหัวหน้าตามจริง');
+      need($('f-pdpa-memo-no').required && !$('f-pdpa-memo-no').value.trim(), 4, 'f-pdpa-memo-no', 'กรุณาระบุเลขที่บันทึกข้อความที่อนุมัติ');
       need(!p.approver_name, 4, 'f-approver-name', 'ข้อมูลรายบุคคลต้องระบุชื่อผู้อนุมัติ');
       need(!p.approver_position, 4, 'f-approver-pos', 'กรุณาระบุตำแหน่งผู้อนุมัติ');
       need(!p.pdpa_acknowledged, 5, 'f-pdpa-ack', 'กรุณาทำเครื่องหมายรับรองก่อนส่งคำขอ');
@@ -1390,24 +1471,17 @@
   }
 
   function saveRecentRequestId(id) {
-    try {
-      const list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-      const next = [id, ...list.filter((x) => x !== id)].slice(0, 8);
-      localStorage.setItem(RECENT_KEY, JSON.stringify(next));
-    } catch (e) {}
+    recentIds = [id, ...recentIds.filter((x) => x !== id)].slice(0, 8);
   }
 
   function renderRecentChips() {
-    try {
-      const list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-      $('my-recent-box').classList.toggle('hidden', !list.length);
-      $('my-recent-chips').innerHTML = list.map((id) =>
-        `<button type="button" class="chip" data-track-id="${escapeHtml(id)}">${escapeHtml(id)}</button>`
-      ).join('');
-      $('my-recent-chips').querySelectorAll('.chip').forEach((btn) => {
-        btn.addEventListener('click', () => openTrackModalById(btn.dataset.trackId));
-      });
-    } catch (e) {}
+    $('my-recent-box').classList.toggle('hidden', !recentIds.length);
+    $('my-recent-chips').innerHTML = recentIds.map((id) =>
+      `<button type="button" class="chip" data-track-id="${escapeHtml(id)}">${escapeHtml(id)}</button>`
+    ).join('');
+    $('my-recent-chips').querySelectorAll('.chip').forEach((btn) => {
+      btn.addEventListener('click', () => openTrackModalById(btn.dataset.trackId));
+    });
   }
 
   function setReceiptOpen(open) {
@@ -1422,8 +1496,10 @@
     $('receipt-webhook-badge').textContent = String(res.webhook_status || '').startsWith('sent:')
       ? 'แจ้งฝ่ายสารสนเทศแล้ว'
       : 'บันทึกเข้าระบบแล้ว';
-    $('receipt-delivery-step').textContent = `รับไฟล์เมื่อสถานะเป็น "เสร็จแล้ว" ช่องทาง: ${payload.delivery_channel}` +
-      (payload.delivery_contact ? ` (${payload.delivery_contact})` : '');
+    $('receipt-delivery-step').textContent = payload.output_mode === 'individual_list'
+      ? 'ก่อนรับไฟล์รายบุคคล ให้ยืนยันผู้รับและช่องทางที่จำกัดสิทธิ์กับฝ่ายสารสนเทศ'
+      : `เมื่อสถานะเป็น "เสร็จแล้ว" ให้รับไฟล์ตามช่องทางที่เลือกไว้ (${payload.delivery_channel}` +
+        (payload.delivery_contact ? ` • ${payload.delivery_contact}` : '') + ')';
     $('receipt-details').innerHTML = specHtml([].concat(...buildReviewSections(payload)), true);
 
     resetRequestForm();
@@ -1435,6 +1511,7 @@
 
   async function handleFormSubmit(ev) {
     ev.preventDefault();
+    if (!acknowledged || !currentSessionToken || receiptOpen) return;
     // Pressing Enter in a text field before the last step means "next", never "send"
     if (currentStep !== LAST_STEP) { goNext(); return; }
     const btn = $('btn-submit');
@@ -1459,7 +1536,6 @@
         throw new Error((res && res.error) || 'ไม่สามารถบันทึกคำขอได้');
       }
       saveRecentRequestId(res.request_id);
-      saveRecentPhone(payload.phone);
       if (isRequesterSelf(payload.requester_name)) {
         currentUser.phone = payload.phone;
         currentUser.delivery_channel = payload.delivery_channel;
@@ -1468,7 +1544,7 @@
       showReceipt(res, payload);
       if (isCurrentUserAdmin()) loadAdminRequests(true);
     } catch (e) {
-      showAlert(errBox, 'ส่งคำขอไม่สำเร็จ ข้อมูลที่กรอกยังอยู่ครบ กรุณาลองอีกครั้ง (' + (e.message || e) + ')');
+      showAlert(errBox, 'ยังยืนยันการส่งไม่ได้ กรุณาตรวจหน้าติดตามสถานะก่อนส่งซ้ำ (' + (e.message || e) + ')');
     } finally {
       btn.disabled = false;
       btn.textContent = 'ส่งคำขอ';
@@ -1512,7 +1588,12 @@
       if (handleAuthRequired(data)) return;
       if (!data || !data.ok) throw new Error((data && data.error) || 'โหลดข้อมูลไม่สำเร็จ');
       cachedPublicItems = data.items || [];
-      publicStats = Object.assign({ total: cachedPublicItems.length }, data.stats || {});
+      const limited = data.total_matched > cachedPublicItems.length;
+      publicStats = limited ? countByStatus(cachedPublicItems) : Object.assign({ total: cachedPublicItems.length }, data.stats || {});
+      $('track-alert').classList.toggle('hidden', !limited);
+      $('track-alert').textContent = limited
+        ? `แสดงและค้นหาใน ${cachedPublicItems.length} รายการล่าสุดจาก ${data.total_matched} รายการ หากต้องการดูใบเก่า ให้เปิดลิงก์ติดตามที่บันทึกไว้`
+        : '';
 
       const depts = Array.from(new Set(cachedPublicItems.map((x) => x.department).filter(Boolean))).sort();
       const prevDept = $('t-dept').value;
@@ -1525,8 +1606,10 @@
       $('mine-count-pill').classList.toggle('hidden', mineCount === 0);
 
       renderPublicTable();
+      return true;
     } catch (e) {
       tbody.innerHTML = messageRow(6, 'โหลดรายการไม่สำเร็จ', 'กรุณากดรีเฟรชอีกครั้ง (' + (e.message || e) + ')');
+      return false;
     }
   }
 
@@ -1559,7 +1642,7 @@
 
     const tbody = $('track-tbody');
     if (!cachedPublicItems.length) {
-      tbody.innerHTML = messageRow(6, 'ยังไม่มีคำขอในระบบ', 'คำขอที่ยื่นแล้วจะแสดงที่นี่', '<button type="button" class="btn btn-primary" data-act="new">ยื่นคำขอ</button>');
+      tbody.innerHTML = messageRow(6, 'ยังไม่มีคำขอที่แสดงได้', 'หากไม่พบใบเดิม ให้แจ้งรหัสคำขอกับฝ่ายสารสนเทศ', '<button type="button" class="btn btn-primary" data-act="new">ยื่นคำขอ</button>');
       tbody.querySelector('[data-act]').addEventListener('click', () => switchTab('request'));
       return;
     }
@@ -1603,6 +1686,7 @@
 
   async function openTrackModalById(id) {
     if (!currentSessionToken || !id) return;
+    const seq = ++trackOpenSequence;
     $('m-id').textContent = id;
     $('m-title').textContent = 'กำลังโหลดรายละเอียด';
     $('m-body').innerHTML = '<div class="alert info"><span class="spinner" aria-hidden="true"></span><div>กำลังโหลดข้อมูลคำขอ</div></div>';
@@ -1610,6 +1694,7 @@
 
     try {
       const data = await apiPost({ action: 'track', id, session_token: currentSessionToken });
+      if (seq !== trackOpenSequence) return;
       if (handleAuthRequired(data)) return;
       if (!data || !data.ok) throw new Error((data && data.error) || 'ไม่พบข้อมูลคำขอ');
       const r = data.item;
@@ -1656,11 +1741,13 @@
 
       $('m-body').innerHTML = `
         ${progressHtml(r.status)}
+        ${r.status === 'completed' ? '<div class="alert warn">เมื่อได้รับไฟล์ ให้ใช้ตามที่อนุมัติเท่านั้น ห้ามส่งต่อข้อมูลผู้ป่วยให้ผู้ไม่มีสิทธิ์</div>' : ''}
         ${noteHtml}
         ${specHtml(rows, true)}
         <h3>ประวัติการดำเนินการ</h3>
         ${timelineHtml}`;
     } catch (e) {
+      if (seq !== trackOpenSequence) return;
       $('m-title').textContent = 'เปิดรายละเอียดไม่ได้';
       $('m-body').innerHTML = '<div class="alert danger"></div>';
       showAlert($('m-body').firstElementChild, e.message || e);
@@ -1684,7 +1771,7 @@
       const res = await apiPost({ action: 'admin_verify', admin_pin: pin });
       if (!res || !res.ok) throw new Error((res && res.error) || 'รหัสผู้ดูแลไม่ถูกต้อง');
       currentAdminPin = pin;
-      sessionStorage.setItem('nakhu_admin_pin', pin);
+      $('a-pin').value = '';
       $('admin-lock-card').classList.add('hidden');
       $('admin-panel').classList.remove('hidden');
       $('btn-admin-lock').classList.remove('hidden');
@@ -1798,6 +1885,7 @@
     $('am-title').textContent = r.report_title;
     $('am-status').value = r.status || 'pending';
     $('am-note').value = r.status_note || '';
+    $('am-privacy').classList.toggle('hidden', r.output_mode !== 'individual_list');
     $('am-error').classList.add('hidden');
 
     const rows = [
@@ -1833,7 +1921,6 @@
     $('am-spec-box').innerHTML = specHtml(rows, true);
 
     openModal('admin-modal');
-    document.querySelector('#admin-modal .modal-body').scrollTop = 0;
   }
 
   async function saveAdminStatus() {
@@ -1856,10 +1943,10 @@
       if (!res || !res.ok) throw new Error((res && res.error) || 'บันทึกไม่สำเร็จ');
       closeModal('admin-modal');
       const whSt = String(res.webhook_status || '');
-      if (whSt.startsWith('sent:')) {
+      if (res.webhook_attempted && whSt.startsWith('sent:')) {
         toast('บันทึกสถานะ ' + activeAdminReqId + ' และส่งแจ้งเตือน OpenBot แล้ว');
-      } else if ($('am-status').value === 'approved' && whSt.startsWith('not_configured')) {
-        toast('บันทึกสถานะ ' + activeAdminReqId + ' แล้ว (ยังไม่ตั้งค่าแจ้งเตือน OpenBot)');
+      } else if (res.webhook_attempted) {
+        toast('บันทึกสถานะแล้ว แต่แจ้ง OpenBot ไม่สำเร็จ กรุณาตรวจแล้วส่งแจ้งเตือนอีกครั้ง');
       } else {
         toast('บันทึกสถานะ ' + activeAdminReqId + ' แล้ว');
       }
@@ -2059,6 +2146,7 @@
 
   function resetRequestForm() {
     clearFieldErrors();
+    requesterName = approverName = '';
     $('request-form').reset();
     $('more-step2').open = false;
     $('more-step3').open = false;
@@ -2072,6 +2160,16 @@
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
     window.addEventListener('popstate', handlePopState);
+    // Returning from browser history must not silently restore an authenticated page.
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) location.reload();
+    });
+    window.addEventListener('storage', (event) => {
+      if ((event.key === SESSION_KEY || event.key === null) && currentSessionToken &&
+          readStoredSessionToken() !== currentSessionToken) {
+        exitToLoginGate('การเข้าใช้เปลี่ยนไปในอีกแท็บ กรุณาเข้าสู่ระบบใหม่', false, true);
+      }
+    });
 
     // Steps
     document.querySelectorAll('#step-list button').forEach((btn) => {
@@ -2088,6 +2186,10 @@
     });
 
     // HOSxP Login Gate & Logout
+    notice.addEventListener('cancel', (ev) => { ev.preventDefault(); declineNotice(); });
+    $('notice-decline').addEventListener('click', declineNotice);
+    $('notice-confirm').addEventListener('click', confirmNotice);
+    document.querySelectorAll('[data-open-notice]').forEach((el) => el.addEventListener('click', showNotice));
     $('login-form').addEventListener('submit', handleLoginSubmit);
     $('btn-toggle-pw').addEventListener('click', () => {
       const pw = $('login-password');
@@ -2099,19 +2201,39 @@
     });
     $('btn-logout').addEventListener('click', () => {
       exitToLoginGate('');
-      setReceiptOpen(false);
-      $('receipt-details').innerHTML = '';
-      lastReceiptId = '';
-      resetRequestForm();
       saveNav(true);
       toast('ออกจากระบบแล้ว');
     });
     $('btn-fill-my-profile').addEventListener('click', () => {
       if (currentUser) applyStaffMemberToRequester(currentUser, false);
     });
+    // Free typing and the clear button bypass the directory's onSelect handler.
+    $('f-name').addEventListener('input', () => {
+      const next = $('f-name').value.trim();
+      if (next === requesterName) return;
+      requesterName = next;
+      ['position', 'dept', 'phone'].forEach((key) => {
+        if (cb[key]) cb[key].clear(true);
+        else $('f-' + key).value = '';
+      });
+      $('f-delivery-contact').value = '';
+      $('phone-hint').textContent = 'กรอกเบอร์ที่ติดต่อผู้ขอได้';
+    });
+    $('f-approver-name').addEventListener('input', () => {
+      const next = $('f-approver-name').value.trim();
+      if (next !== approverName) {
+        if (cb.approverPos) cb.approverPos.clear(true);
+        else $('f-approver-pos').value = '';
+      }
+      approverName = next;
+    });
 
     document.querySelectorAll('input[name="delivery_channel"]').forEach((r) => {
-      r.addEventListener('change', () => { updateDeliveryChannelState(); updateLiveSummary(); });
+      r.addEventListener('change', () => {
+        $('f-delivery-contact').value = '';
+        updateDeliveryChannelState();
+        updateLiveSummary();
+      });
     });
 
     $('purpose-chips').querySelectorAll('.chip').forEach((btn) => {
@@ -2203,7 +2325,18 @@
       r.addEventListener('change', () => { updateOutputModeState(); updateLiveSummary(); });
     });
 
-    $('request-form').addEventListener('input', updateLiveSummary);
+    $('f-pdpa-approval-type').addEventListener('change', () => {
+      $('f-pdpa-memo-no').value = '';
+      updateApprovalMemo();
+    });
+    // Presets and the profile button can also change the reviewed request without an input event.
+    $('request-form').addEventListener('click', (ev) => {
+      if (ev.target.closest('.chip, #btn-fill-my-profile')) $('f-pdpa-ack').checked = false;
+    }, true);
+    $('request-form').addEventListener('input', (ev) => {
+      if (ev.target.id !== 'f-pdpa-ack') $('f-pdpa-ack').checked = false;
+      updateLiveSummary();
+    });
     $('request-form').addEventListener('change', updateLiveSummary);
     $('request-form').addEventListener('submit', handleFormSubmit);
 
@@ -2233,7 +2366,9 @@
       $('btn-filter-mine').setAttribute('aria-pressed', String(filterMineOnly));
       renderPublicTable();
     });
-    $('btn-refresh-track').addEventListener('click', () => loadPublicRequests().then(() => toast('อัปเดตรายการแล้ว')));
+    $('btn-refresh-track').addEventListener('click', async () => {
+      if (await loadPublicRequests()) toast('อัปเดตรายการแล้ว');
+    });
 
     // Modals
     $('btn-close-modal').addEventListener('click', () => closeModal('detail-modal'));
@@ -2265,10 +2400,18 @@
     $('btn-admin-lock').addEventListener('click', () => {
       if (currentUser && currentUser.is_admin) return;
       currentAdminPin = '';
-      sessionStorage.removeItem('nakhu_admin_pin');
+      try { sessionStorage.removeItem('nakhu_admin_pin'); } catch (e) {}
       $('admin-panel').classList.add('hidden');
       $('admin-lock-card').classList.remove('hidden');
       $('a-pin').value = '';
+    });
+    $('am-status').addEventListener('change', () => {
+      const record = cachedAdminItems.find((r) => r.request_id === activeAdminReqId);
+      const input = $('am-note');
+      const template = Array.from($('am-note-chips').querySelectorAll('.chip')).some((b) => b.dataset.note === input.value);
+      if (record && (input.value === record.status_note || template || !input.value.trim())) {
+        input.value = record.status === $('am-status').value ? (record.status_note || '') : '';
+      }
     });
     $('am-note-chips').querySelectorAll('.chip').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2280,6 +2423,12 @@
     $('btn-am-retry-wh').addEventListener('click', retryWebhookFromAdmin);
   }
 
+  // Retire the old device-wide suggestions, including on shared computers.
+  try {
+    localStorage.removeItem('nakhu_recent_request_ids_v1');
+    localStorage.removeItem('nakhu_recent_phones_v4');
+    sessionStorage.removeItem('nakhu_admin_pin');
+  } catch (e) {}
   initTheme();
   initDynamicDatePresets();
   initComboboxes();
@@ -2294,5 +2443,10 @@
     pendingTrackId = trackId.trim().toUpperCase();
   }
 
-  restoreExistingSession();
+  // Only public readiness and static assets may load before the button is pressed.
+  if (typeof notice.showModal === 'function') showNotice();
+  else {
+    $('entry-locked').classList.remove('hidden');
+    $('entry-locked').textContent = 'เบราว์เซอร์นี้เปิดข้อควรทราบไม่ได้ กรุณาเปิดลิงก์ใน Chrome หรือ Safari รุ่นปัจจุบัน';
+  }
 })();

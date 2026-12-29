@@ -1,5 +1,5 @@
 /**
- * Nakhu Hospital Data Request Portal v4.3 - Google Apps Script Backend
+ * Nakhu Hospital Data Request Portal v4.4 - Google Apps Script Backend
  * Storage: Google Sheets (Requests + AuditLog + StaffDirectory + hidden StaffAuth)
  * Auth: Mandatory HOSxP Login (Two-Layer Peppered PBKDF2-HMAC-SHA256 + Signed 12h Session Token)
  * Admin: Zero-PIN HOSxP Role-Based Admin (built-in HOSxP user hash for 'manza' + optional ScriptProperties admins)
@@ -13,6 +13,7 @@
  */
 
 const CONFIG = {
+  NOTICE_VERSION: '1.0',
   SPREADSHEET_ID: '1pQ9gWkGBxoxsGPJo_FWIntEsQ-iOgeXpTlwTOBzbH64',
   WEB_APP_URL: 'https://script.google.com/macros/s/AKfycbzK8beNlcjUoHArvvrO38ZEYKk0PkG6PP19k4qolqnD4pyZmgQO6pcDTbJazQYDjX7Mdw/exec',
   REQUESTS_SHEET: 'Requests',
@@ -39,7 +40,7 @@ function getSpreadsheet_() {
   return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
 }
 
-// Columns 1-34 preserved for v1 backward compatibility; columns 35-49 appended for v2.0
+// Columns 1-49 retain their original order. Column 50 is the internal submitter reference.
 const REQUEST_HEADERS = [
   'request_id',
   'created_at',
@@ -90,7 +91,8 @@ const REQUEST_HEADERS = [
   'icd_exclude',
   'sex_filter',
   'pttype_filter',
-  'pdpa_approval_ref'
+  'pdpa_approval_ref',
+  'submitter_ref' // Internal only. Never sent in responses or webhooks.
 ];
 
 const AUDIT_HEADERS = [
@@ -166,7 +168,7 @@ function setupSheets() {
     31: 160, 32: 160, 33: 110, 34: 150,
     35: 140, 36: 180, 37: 175, 38: 140, 39: 200, 40: 200,
     41: 170, 42: 130, 43: 260, 44: 170, 45: 160, 46: 150,
-    47: 115, 48: 165, 49: 200
+    47: 115, 48: 165, 49: 200, 50: 165
   };
   Object.keys(widths).forEach(function (col) {
     reqSheet.setColumnWidth(Number(col), widths[col]);
@@ -304,12 +306,18 @@ function getOrCreateSheet_(ss, name, headers) {
 }
 
 function ensureHeaders_(sheet, headers) {
+  const maxCols = sheet.getMaxColumns();
+  if (headers.length > maxCols) sheet.insertColumnsAfter(maxCols, headers.length - maxCols);
   if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
     sheet.getRange(1, 1, 1, headers.length).setBackground('#2f3e9e').setFontColor('#ffffff').setFontWeight('bold').setWrap(true);
     return;
   }
   const currentCols = sheet.getLastColumn();
+  if (headers === REQUEST_HEADERS && currentCols >= headers.length &&
+      sheet.getRange(1, headers.length).getValues()[0][0] !== 'submitter_ref') {
+    throw new Error('กรุณาให้ฝ่ายสารสนเทศตรวจหัวคอลัมน์ผู้ยื่นคำขอในชีตก่อนบันทึก');
+  }
   if (currentCols < headers.length) {
     const missingCount = headers.length - currentCols;
     const missingHeaders = headers.slice(currentCols);
@@ -571,10 +579,11 @@ function doGet(e) {
       return jsonOut_({
         ok: true,
         service: 'nakhu-data-request',
-        version: '4.3.0',
+        version: '4.4.0',
+        notice_version: CONFIG.NOTICE_VERSION,
         auth_mode: 'hosxp_login',
         auth_required: true,
-        auth_configured: Boolean(hasPepper && authCount > 0),
+        auth_configured: Boolean(hasPepper && authCount > 0 && (props.getProperty('SESSION_SECRET') || '').trim()),
         hosxp_admin_enabled: true,
         webhook_configured: Boolean((props.getProperty('OPENBOT_WEBHOOK_SECRET') || '').trim()),
         webhook_triggers: [CONFIG.WEBHOOK_EVENT_TYPE, CONFIG.WEBHOOK_APPROVED_EVENT_TYPE],
@@ -642,7 +651,7 @@ function doPost(e) {
     if (action === 'admin_list') {
       const authRes = verifyAdminAuth_(body, 'admin_list', '', '');
       if (!authRes.ok) return jsonOut_(authRes);
-      const all = readAllRequests_().slice().reverse();
+      const all = readAllRequests_('', true).slice().reverse();
       const props = PropertiesService.getScriptProperties();
       return jsonOut_({
         ok: true,
@@ -656,7 +665,7 @@ function doPost(e) {
       const id = String(body.request_id || '').trim().toUpperCase();
       const authRes = verifyAdminAuth_(body, 'admin_get', id, '');
       if (!authRes.ok) return jsonOut_(authRes);
-      const all = readAllRequests_();
+      const all = readAllRequests_('', true);
       const found = all.find(function (r) { return String(r.request_id || '').toUpperCase() === id; });
       if (!found) return jsonOut_({ ok: false, error: 'ไม่พบรหัสคำขอ ' + id });
       return jsonOut_({
@@ -686,7 +695,33 @@ function doPost(e) {
 
 /* ==================== HOSxP LOGIN & SESSION HANDLERS ==================== */
 
+function noticeError_(body) {
+  if (body.notice_version === CONFIG.NOTICE_VERSION && body.notice_acknowledged === true) return null;
+  return { ok: false, auth_required: true, error: 'กรุณาโหลดหน้าเว็บใหม่และกดรับทราบข้อควรทราบฉบับปัจจุบัน' };
+}
+
+function submitterRef_(lk) {
+  if (!lk) throw new Error('กรุณาเข้าสู่ระบบใหม่');
+  return 'user-' + sha256Hex_('request-owner:' + lk).slice(0, 32);
+}
+
+// Keep login acknowledgements separate from patient-data request declarations.
+// Never log a password, session token or the contents of the login request.
+function recordNotice_(user, event) {
+  const audit = getOrCreateSheet_(getSpreadsheet_(), CONFIG.AUDIT_SHEET, AUDIT_HEADERS);
+  audit.appendRow([formatThaiIso_(new Date()), '', 'notice_ack', '', '',
+    safeSheetVal_(user.name), 'v' + CONFIG.NOTICE_VERSION + ' ' + event + ' ' + submitterRef_(user.lk)]);
+}
+
+function staffChoices_(items) {
+  return items.map(function (s) {
+    return { full_name: s.full_name, position: s.position, department: s.department };
+  });
+}
+
 function handleHosxpLogin_(body) {
+  const noticeError = noticeError_(body);
+  if (noticeError) return noticeError;
   const rawUser = String(body.username || '').trim();
   const rawPass = body.password === null || body.password === undefined ? '' : String(body.password);
 
@@ -770,7 +805,7 @@ function handleHosxpLogin_(body) {
   const staffItems = readStaffDirectory_();
   const lkPrefix = loginKey.slice(0, 24);
   const isAdmin = isAdminLoginKeyPrefix_(lkPrefix);
-  const userProfile = buildUserProfile_(authRow, staffItems, isAdmin);
+  const userProfile = buildUserProfile_(authRow, staffItems, isAdmin, lkPrefix);
   const expSec = nowSec + CONFIG.SESSION_TTL_SEC;
   const sessionToken = issueSessionToken_({
     lk: lkPrefix,
@@ -778,21 +813,26 @@ function handleHosxpLogin_(body) {
     pos: userProfile.position,
     dept: userProfile.department,
     adm: isAdmin,
+    notice: CONFIG.NOTICE_VERSION,
     iat: nowSec,
     exp: expSec
   }, sessionSecret);
 
+  recordNotice_({ name: userProfile.full_name, lk: lkPrefix }, 'login');
   return {
     ok: true,
+    notice_version: CONFIG.NOTICE_VERSION,
     session_token: sessionToken,
     expires_at: formatThaiIso_(new Date(expSec * 1000)),
     expires_in_sec: CONFIG.SESSION_TTL_SEC,
     user: userProfile,
-    staff_directory: staffItems
+    staff_directory: staffChoices_(staffItems)
   };
 }
 
 function handleSessionCheck_(body) {
+  const noticeError = noticeError_(body);
+  if (noticeError) return noticeError;
   const sess = verifySessionToken_(body.session_token, true);
   if (!sess.ok) return sess;
   const staffItems = readStaffDirectory_();
@@ -801,12 +841,15 @@ function handleSessionCheck_(body) {
     full_name: sess.user.name,
     position: sess.user.pos,
     department: sess.user.dept
-  }, staffItems, isAdmin);
+  }, staffItems, isAdmin, sess.user.lk);
+  recordNotice_(sess.user, 'resume');
   return {
     ok: true,
+    notice_version: CONFIG.NOTICE_VERSION,
     user: userProfile,
     expires_at: formatThaiIso_(new Date(sess.user.exp * 1000)),
-    staff_directory: staffItems
+    expires_in_sec: Math.max(0, sess.user.exp - Math.floor(Date.now() / 1000)),
+    staff_directory: staffChoices_(staffItems)
   };
 }
 
@@ -847,7 +890,7 @@ function isLoginKeyPrefixActive_(lkPrefix) {
   return false;
 }
 
-function buildUserProfile_(base, staffItems, isAdmin) {
+function buildUserProfile_(base, staffItems, isAdmin, lk) {
   const name = cleanStr_(base.full_name);
   const key = name.toLowerCase();
   let matched = null;
@@ -859,13 +902,17 @@ function buildUserProfile_(base, staffItems, isAdmin) {
       }
     }
   }
+  // A matching display name is insufficient to disclose a phone or delivery address.
+  const recent = readAllRequests_(submitterRef_(lk)).reverse().find(function (r) {
+    return r.is_mine && key && cleanStr_(r.requester_name).toLowerCase() === key;
+  });
   return {
     full_name: name,
     position: cleanStr_(base.position || (matched && matched.position)),
     department: cleanStr_(base.department || (matched && matched.department)),
-    phone: cleanStr_(matched && matched.phone),
-    delivery_channel: cleanStr_(matched && matched.delivery_channel),
-    delivery_contact: cleanStr_(matched && matched.delivery_contact),
+    phone: cleanStr_(recent && recent.phone),
+    delivery_channel: cleanStr_(recent && recent.delivery_channel),
+    delivery_contact: cleanStr_(recent && recent.delivery_contact),
     is_admin: Boolean(isAdmin)
   };
 }
@@ -900,6 +947,9 @@ function verifySessionToken_(token, checkActiveInSheet) {
     while (b64.length % 4 !== 0) b64 += '=';
     const jsonBytes = Utilities.base64DecodeWebSafe(b64);
     const payload = JSON.parse(Utilities.newBlob(jsonBytes).getDataAsString('UTF-8'));
+    if (!payload.lk || payload.notice !== CONFIG.NOTICE_VERSION) {
+      return { ok: false, auth_required: true, error: 'ข้อควรทราบมีการปรับปรุง กรุณาเข้าสู่ระบบใหม่' };
+    }
     const nowSec = Math.floor(Date.now() / 1000);
     if (!payload.exp || nowSec >= Number(payload.exp)) {
       return { ok: false, auth_required: true, error: 'เซสชันหมดอายุแล้ว กรุณาเข้าสู่ระบบ HOSxP ใหม่อีกครั้ง' };
@@ -1028,10 +1078,10 @@ function applyStage1AuthSync_(accounts, staffItems, sourceLabel) {
 /* ==================== AUTHENTICATED REQUEST & TRACKING HANDLERS ==================== */
 
 function handleAuthenticatedList_(body) {
-  const sess = verifySessionToken_(body.session_token, false);
+  const sess = verifySessionToken_(body.session_token, true);
   if (!sess.ok) return sess;
 
-  const all = readAllRequests_();
+  const all = readAllRequests_(submitterRef_(sess.user.lk), isAdminLoginKeyPrefix_(sess.user.lk));
   const statusFilter = cleanStr_(body.status);
   const deptFilter = cleanStr_(body.dept);
   const q = cleanStr_(body.q).toLowerCase();
@@ -1057,29 +1107,27 @@ function handleAuthenticatedList_(body) {
     });
   }
 
-  const viewerName = cleanStr_(sess.user && sess.user.name);
   return {
     ok: true,
     stats: stats,
     total_matched: items.length,
-    items: items.slice(0, limit).map(function (r) { return sanitizePublic_(r, viewerName); })
+    items: items.slice(0, limit).map(function (r) { return sanitizePublic_(r); })
   };
 }
 
 function handleAuthenticatedTrack_(body) {
-  const sess = verifySessionToken_(body.session_token, false);
+  const sess = verifySessionToken_(body.session_token, true);
   if (!sess.ok) return sess;
 
   const id = cleanStr_(body.id || body.request_id, 60).toUpperCase();
   if (!id) return { ok: false, error: 'กรุณาระบุรหัสคำขอ (id)' };
-  const all = readAllRequests_();
+  const all = readAllRequests_(submitterRef_(sess.user.lk), isAdminLoginKeyPrefix_(sess.user.lk));
   const found = all.find(function (r) { return String(r.request_id || '').toUpperCase() === id; });
-  if (!found) return { ok: false, error: 'ไม่พบรหัสคำขอ ' + id };
+  if (!found) return { ok: false, error: 'ไม่พบคำขอในบัญชีนี้ กรุณาตรวจรหัสหรือติดต่อฝ่ายสารสนเทศ' };
   const logs = readAuditForRequest_(found.request_id);
-  const viewerName = cleanStr_(sess.user && sess.user.name);
   return {
     ok: true,
-    item: sanitizePublic_(found, viewerName),
+    item: sanitizePublic_(found),
     history: logs
   };
 }
@@ -1101,6 +1149,7 @@ function handleCreateRequest_(body) {
     ['phone', 'เบอร์โทรศัพท์ติดต่อ'],
     ['report_title', 'ชื่อรายงาน/หัวข้อเรื่อง'],
     ['purpose', 'วัตถุประสงค์'],
+    ['delivery_channel', 'ช่องทางรับไฟล์'],
     ['deadline', 'กำหนดส่ง'],
     ['output_mode', 'ประเภทข้อมูลที่ต้องการ'],
     ['date_start', 'วันที่เริ่มต้น'],
@@ -1115,6 +1164,11 @@ function handleCreateRequest_(body) {
     }
   }
 
+  if (![body.date_start, body.date_end, body.deadline].every(function (s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    const d = new Date(s + 'T00:00:00Z');
+    return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+  })) return { ok: false, error: 'กรุณาตรวจสอบวันที่ให้ถูกต้อง' };
   if (cleanStr_(body.date_end) < cleanStr_(body.date_start)) {
     return { ok: false, error: 'วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มต้น' };
   }
@@ -1123,12 +1177,42 @@ function handleCreateRequest_(body) {
     return { ok: false, error: 'กำหนดส่งต้องไม่เป็นวันที่ผ่านมาแล้ว กรุณาเลือกวันนี้หรือวันถัดไป' };
   }
 
+  if ((Date.parse(body.deadline) - Date.parse(todayBkk)) <= 2 * 86400000 && !cleanStr_(body.urgency_reason)) {
+    return { ok: false, error: 'กรุณาระบุเหตุผลที่ต้องการด่วน' };
+  }
+  const channel = cleanStr_(body.delivery_channel);
+  if (['ส่งทาง LINE', 'ส่งทางอีเมล', 'โฟลเดอร์แชร์ รพ.', 'รับไฟล์ด้วยตนเอง'].indexOf(channel) < 0 ||
+      (channel !== 'รับไฟล์ด้วยตนเอง' && !cleanStr_(body.delivery_contact)) ||
+      (channel === 'ส่งทางอีเมล' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanStr_(body.delivery_contact)))) {
+    return { ok: false, error: 'กรุณาตรวจสอบช่องทางและปลายทางรับไฟล์' };
+  }
+  if (!Array.isArray(body.service_points) || !listToText_(body.service_points)) {
+    return { ok: false, error: 'กรุณาเลือกจุดบริการอย่างน้อยหนึ่งแห่ง' };
+  }
+  if (!cleanStr_(body.icd_mode) || !cleanStr_(body.icd_codes)) {
+    return { ok: false, error: 'กรุณาระบุรหัสโรคหรือเลือกทุกโรค' };
+  }
   const outputMode = cleanStr_(body.output_mode);
+  if (outputMode !== 'individual_list' && outputMode !== 'summary_only') {
+    return { ok: false, error: 'กรุณาเลือกประเภทข้อมูลที่ต้องการ' };
+  }
   if (outputMode === 'individual_list') {
+    if (!Array.isArray(body.dimensions_or_columns) || !listToText_(body.dimensions_or_columns)) {
+      return { ok: false, error: 'เลือกอย่างน้อย 1 คอลัมน์ที่จำเป็น' };
+    }
+    const approval = cleanStr_(body.pdpa_approval_ref);
+    const status = approval.split(' (เลขที่: ')[0];
+    const validStatus = ['หัวหน้าหน่วยงานรับทราบและเห็นชอบแล้ว', 'มีบันทึกข้อความอนุมัติแล้ว',
+      'อยู่ระหว่างขออนุมัติ / ขอให้ฝ่ายสารสนเทศพิจารณา'].indexOf(status) >= 0;
+    const suffix = approval.slice(status.length);
+    if (!validStatus || approval.length > 240 || ((suffix || status === 'มีบันทึกข้อความอนุมัติแล้ว') &&
+        !/^ \(เลขที่: \S.*\)$/.test(suffix))) {
+      return { ok: false, error: 'โปรดระบุสถานะการอนุมัติและเลขที่บันทึกกรณีมีบันทึกข้อความอนุมัติ' };
+    }
     if (!cleanStr_(body.approver_name) || !cleanStr_(body.approver_position)) {
       return { ok: false, error: 'คำขอข้อมูลรายบุคคลต้องระบุชื่อและตำแหน่งหัวหน้าหน่วยงาน/ผู้อนุมัติ' };
     }
-    if (String(body.pdpa_acknowledged) !== 'true' && body.pdpa_acknowledged !== true) {
+    if (body.pdpa_acknowledged !== true) {
       return { ok: false, error: 'กรุณายืนยันข้อตกลงคุ้มครองข้อมูลส่วนบุคคล (PDPA)' };
     }
   }
@@ -1177,7 +1261,7 @@ function handleCreateRequest_(body) {
       extra_conditions: cleanStr_(body.extra_conditions, 2000),
       approver_name: cleanStr_(body.approver_name, 160),
       approver_position: cleanStr_(body.approver_position, 160),
-      pdpa_acknowledged: (body.pdpa_acknowledged === true || String(body.pdpa_acknowledged) === 'true') ? 'true' : 'false',
+      pdpa_acknowledged: outputMode === 'individual_list' ? 'true' : 'false',
       webhook_status: 'pending',
       // v2.0 fields
       delivery_channel: cleanStr_(body.delivery_channel, 80),
@@ -1194,10 +1278,11 @@ function handleCreateRequest_(body) {
       icd_exclude: cleanStr_(body.icd_exclude, 300),
       sex_filter: cleanStr_(body.sex_filter || 'ทุกเพศ', 60),
       pttype_filter: cleanStr_(body.pttype_filter || 'ทุกสิทธิการรักษา', 140),
-      pdpa_approval_ref: cleanStr_(body.pdpa_approval_ref, 240)
+      pdpa_approval_ref: outputMode === 'individual_list' ? cleanStr_(body.pdpa_approval_ref, 240) : ''
     };
 
-    const row = REQUEST_HEADERS.map(function (h) { return safeSheetVal_(record[h]); });
+    const owner = submitterRef_(sess.user.lk);
+    const row = REQUEST_HEADERS.map(function (h) { return h === 'submitter_ref' ? owner : safeSheetVal_(record[h]); });
     reqSheet.appendRow(row);
     const rowIdx = reqSheet.getLastRow();
 
@@ -1223,11 +1308,6 @@ function handleCreateRequest_(body) {
       safeSheetVal_(auditNote)
     ]);
 
-    // Auto-save/update requester's phone & delivery preference in StaffDirectory
-    try {
-      learnStaffContact_(ss, record, nowStr);
-    } catch (e) {}
-
     // Send signed webhook to OpenBot (include authenticated submitter)
     const webhookRecord = Object.assign({}, record, { submitted_by_hosxp_user: authActor });
     const webhookStatus = sendOpenBotWebhook_(webhookRecord);
@@ -1240,7 +1320,7 @@ function handleCreateRequest_(body) {
       request_id: requestId,
       status: record.status,
       webhook_status: webhookStatus,
-      item: sanitizePublic_(record, authActor)
+      item: sanitizePublic_(Object.assign({}, record, { is_mine: true }))
     };
   } finally {
     lock.releaseLock();
@@ -1248,7 +1328,7 @@ function handleCreateRequest_(body) {
 }
 
 function handleStaffDirectory_(body) {
-  const sess = verifySessionToken_(body.session_token, false);
+  const sess = verifySessionToken_(body.session_token, true);
   const okAdmin = !sess.ok && (body.admin_pin || body.auth) && verifyAdminAuth_(body, 'staff_directory', '', '').ok;
   if (!sess.ok && !okAdmin) {
     return { ok: false, auth_required: true, error: 'กรุณาเข้าสู่ระบบด้วยบัญชี HOSxP ก่อนค้นหารายชื่อเจ้าหน้าที่' };
@@ -1257,7 +1337,7 @@ function handleStaffDirectory_(body) {
   return {
     ok: true,
     count: items.length,
-    items: items
+    items: staffChoices_(items)
   };
 }
 
@@ -1359,51 +1439,6 @@ function readStaffDirectory_() {
   return list;
 }
 
-function learnStaffContact_(ss, record, nowStr) {
-  const sheet = ss.getSheetByName(CONFIG.STAFF_SHEET);
-  if (!sheet || !record.requester_name) return;
-  const targetKey = record.requester_name.toLowerCase();
-  const lastRow = sheet.getLastRow();
-  if (lastRow >= 2) {
-    const values = sheet.getRange(2, 1, lastRow - 1, STAFF_HEADERS.length).getValues();
-    for (var i = 0; i < values.length; i++) {
-      if (cleanStr_(unescapeSheetVal_(values[i][0])).toLowerCase() === targetKey) {
-        const rowIdx = i + 2;
-        if (record.requester_position && !cleanStr_(unescapeSheetVal_(values[i][1]))) {
-          sheet.getRange(rowIdx, 2).setValue(safeSheetVal_(record.requester_position));
-        }
-        if (record.department && !cleanStr_(unescapeSheetVal_(values[i][2]))) {
-          sheet.getRange(rowIdx, 3).setValue(safeSheetVal_(record.department));
-        }
-        if (record.phone) {
-          sheet.getRange(rowIdx, 4).setNumberFormat('@').setValue(safeSheetVal_(record.phone));
-        }
-        if (record.delivery_channel) {
-          sheet.getRange(rowIdx, 5).setValue(safeSheetVal_(record.delivery_channel));
-        }
-        if (record.delivery_contact) {
-          sheet.getRange(rowIdx, 6).setNumberFormat('@').setValue(safeSheetVal_(record.delivery_contact));
-        }
-        sheet.getRange(rowIdx, 8).setValue(nowStr);
-        return;
-      }
-    }
-  }
-  sheet.appendRow([
-    safeSheetVal_(record.requester_name),
-    safeSheetVal_(record.requester_position),
-    safeSheetVal_(record.department),
-    safeSheetVal_(record.phone),
-    safeSheetVal_(record.delivery_channel),
-    safeSheetVal_(record.delivery_contact),
-    'Y',
-    nowStr
-  ]);
-  const r = sheet.getLastRow();
-  sheet.getRange(r, 4).setNumberFormat('@').setValue(safeSheetVal_(record.phone));
-  if (record.delivery_contact) sheet.getRange(r, 6).setNumberFormat('@').setValue(safeSheetVal_(record.delivery_contact));
-}
-
 /* ==================== ADMIN HANDLERS ==================== */
 
 function handleAdminVerify_(body) {
@@ -1487,7 +1522,7 @@ function handleUpdateStatus_(body) {
       'update_status',
       oldStatus,
       newStatus,
-      safeSheetVal_(decidedBy + ' (' + authRes.via + ')'),
+      safeSheetVal_((authRes.actor_name || decidedBy) + ' (' + authRes.via + ')'),
       safeSheetVal_(note)
     ]);
 
@@ -1513,6 +1548,7 @@ function handleUpdateStatus_(body) {
       request_id: requestId,
       old_status: oldStatus,
       new_status: newStatus,
+      webhook_attempted: newStatus === 'approved' && oldStatus !== 'approved' && authRes.via !== 'openbot-hmac',
       webhook_status: webhookStatus,
       item: sanitizePublic_(currentObj)
     };
@@ -1950,19 +1986,30 @@ function generateNextRequestId_(sheet, now) {
       }
     }
   }
-  return prefix + ('0000' + (maxNum + 1)).slice(-4);
+  return prefix + String(maxNum + 1).padStart(4, '0');
 }
 
-function readAllRequests_() {
+// An admin read requires an explicit flag following successful role verification.
+// Pre-upgrade rows have no reliable owner. They stay available to admins only.
+function readAllRequests_(viewerRef, admin) {
+  if (!viewerRef && admin !== true) return [];
   const ss = getSpreadsheet_();
   const sheet = ss.getSheetByName(CONFIG.REQUESTS_SHEET);
   if (!sheet || sheet.getLastRow() < 2) return [];
   const colCount = Math.min(sheet.getLastColumn(), REQUEST_HEADERS.length);
+  const ownerCol = REQUEST_HEADERS.indexOf('submitter_ref');
+  const hasOwner = viewerRef && colCount > ownerCol &&
+    sheet.getRange(1, ownerCol + 1).getValues()[0][0] === 'submitter_ref';
+  if (viewerRef && !admin && !hasOwner) return [];
   const values = sheet.getRange(2, 1, sheet.getLastRow() - 1, colCount).getValues();
   const list = [];
   for (var i = 0; i < values.length; i++) {
     if (!String(values[i][0] || '').trim()) continue;
-    list.push(rowToObject_(values[i]));
+    const mine = Boolean(hasOwner && values[i][ownerCol] === viewerRef);
+    if (viewerRef && !admin && !mine) continue;
+    const request = rowToObject_(values[i]);
+    if (viewerRef) request.is_mine = mine;
+    list.push(request);
   }
   return list;
 }
@@ -1997,6 +2044,7 @@ function rowToObject_(row) {
   const obj = {};
   for (var i = 0; i < REQUEST_HEADERS.length; i++) {
     const key = REQUEST_HEADERS[i];
+    if (key === 'submitter_ref') continue;
     const val = i < row.length ? row[i] : '';
     if (key === 'created_at' || key === 'updated_at') {
       obj[key] = formatCellDate_(val);
@@ -2009,11 +2057,7 @@ function rowToObject_(row) {
   return obj;
 }
 
-function sanitizePublic_(r, viewerName) {
-  const isMine = Boolean(
-    viewerName &&
-    String(r.requester_name || '').trim().toLowerCase() === String(viewerName).trim().toLowerCase()
-  );
+function sanitizePublic_(r) {
   return {
     request_id: r.request_id,
     created_at: r.created_at,
@@ -2022,7 +2066,7 @@ function sanitizePublic_(r, viewerName) {
     status_note: r.status_note,
     decided_by: r.decided_by,
     requester_display: maskName_(r.requester_name),
-    is_mine: isMine,
+    is_mine: r.is_mine === true,
     department: r.department,
     report_title: r.report_title,
     report_category: r.report_category,

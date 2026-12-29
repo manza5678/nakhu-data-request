@@ -2,18 +2,20 @@
 <html lang="th" data-theme="light">
 <head>
   <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="form-action 'none'; base-uri 'none'; object-src 'none'">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>ระบบคำขอข้อมูล | โรงพยาบาลนาคู จังหวัดกาฬสินธุ์</title>
   <meta name="description" content="ระบบยื่นคำขอข้อมูลและติดตามสถานะรายงานสารสนเทศทางการแพทย์ โรงพยาบาลนาคู จังหวัดกาฬสินธุ์">
   <meta name="theme-color" content="#2f4bff">
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=5.1.0">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=5.2.0">
   <script>
     try { document.documentElement.setAttribute('data-theme', localStorage.getItem('nakhu_theme_v1') || 'light'); } catch (e) {}
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600&family=Mitr:wght@500;600&display=swap">
-  <link rel="stylesheet" href="styles.css?v=5.1.0">
+  <link rel="stylesheet" href="styles.css?v=5.2.0">
 </head>
 <body>
   <!-- Icon sprite -->
@@ -99,7 +101,7 @@
   <header class="topbar hidden" id="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#request" onclick="switchTab('request');return false;">
-        <img class="brand-logo" src="icon.svg?v=5.1.0" alt="" width="38" height="38">
+        <img class="brand-logo" src="icon.svg?v=5.2.0" alt="" width="38" height="38">
         <span class="brand-text">
           <span class="brand-title">ระบบคำขอข้อมูล</span>
           <span class="brand-sub">โรงพยาบาลนาคู จังหวัดกาฬสินธุ์</span>
@@ -115,7 +117,7 @@
       <div class="top-actions">
         <div class="user-menu hidden" id="user-menu">
           <span class="user-name" id="top-user-name">-</span>
-          <button type="button" class="btn-quiet" id="btn-logout"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg><span>ออกจากระบบ</span></button>
+          <button type="button" class="btn-quiet" id="btn-logout" aria-label="ออกจากระบบ"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg><span>ออกจากระบบ</span></button>
         </div>
         <button type="button" class="icon-btn" data-theme-toggle aria-label="เปลี่ยนเป็นหน้าจอสีเข้ม"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
       </div>
@@ -127,7 +129,7 @@
     <section id="auth-gate" class="auth-gate">
       <div class="auth-art">
         <div class="auth-brand">
-          <img src="icon.svg?v=5.1.0" alt="" width="42" height="42">
+          <img src="icon.svg?v=5.2.0" alt="" width="42" height="42">
           <span>โรงพยาบาลนาคู</span>
         </div>
         <p class="auth-slogan">ขอข้อมูลง่าย<br>ตามงานได้ทุกขั้น</p>
@@ -159,13 +161,18 @@
         <div class="auth-form-wrap">
           <h1>ระบบคำขอข้อมูล</h1>
           <p class="auth-help">เข้าสู่ระบบด้วยบัญชี HOSxP ของคุณ</p>
+          <noscript>กรุณาเปิด JavaScript เพื่ออ่านข้อควรทราบและเข้าสู่ระบบ</noscript>
+          <div id="entry-locked" class="hidden" role="status">
+            <p>กรุณาอ่านและกดรับทราบก่อนเข้าสู่ระบบ</p>
+            <button type="button" class="btn btn-primary btn-block" data-open-notice>อ่านข้อควรทราบ</button>
+          </div>
 
           <div id="auth-checking-box" class="alert info hidden" role="status">
             <span class="spinner" aria-hidden="true"></span>
             <div>กำลังตรวจสอบการเข้าสู่ระบบของคุณ</div>
           </div>
 
-          <form id="login-form" novalidate>
+          <form id="login-form" class="hidden" method="post" novalidate>
             <div class="field">
               <label for="login-username">ชื่อผู้ใช้</label>
               <input type="text" id="login-username" name="username" required autocomplete="username" autocapitalize="none" spellcheck="false">
@@ -185,6 +192,7 @@
             <div id="login-error" class="alert danger hidden" role="alert"></div>
 
             <button type="submit" class="btn btn-primary btn-block" id="btn-login-submit">เข้าสู่ระบบ</button>
+            <button type="button" class="notice-link" data-open-notice>อ่านข้อควรทราบอีกครั้ง</button>
           </form>
 
           <p class="auth-note">เพิ่งเปลี่ยนรหัสผ่าน HOSxP แล้วเข้าไม่ได้ กรุณาแจ้งฝ่ายสารสนเทศให้ปรับบัญชีให้ตรงกัน</p>
@@ -192,6 +200,44 @@
         </div>
       </div>
     </section>
+
+    <dialog id="entry-notice" class="entry-notice" aria-labelledby="notice-title" data-version="1.0">
+      <div class="notice-content" tabindex="0" role="region" aria-labelledby="notice-title">
+        <header class="notice-heading">
+          <svg aria-hidden="true" width="48" height="54" viewBox="0 0 48 54" fill="none">
+            <path d="M24 2C17 7 9 9 3 10v14c0 13 9 22 21 28 12-6 21-15 21-28V10C39 9 31 7 24 2Z" fill="var(--primary)" stroke="var(--primary)" stroke-linejoin="round" stroke-width="2"/>
+            <path d="m14 26 7 7 14-16" stroke="var(--on-primary)" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+          </svg>
+          <h2 id="notice-title" tabindex="-1" autofocus>ก่อนใช้ระบบคำขอข้อมูล</h2>
+        </header>
+        <p class="notice-intro">เมื่อเข้าสู่ระบบหรือกลับเข้าใช้สำเร็จ โรงพยาบาลนาคูจะบันทึกชื่อ รหัสอ้างอิงบัญชี วันเวลา และฉบับของประกาศที่คุณรับทราบ เพื่อตรวจสอบย้อนหลัง</p>
+        <div class="notice-warning">
+          <strong>ข้อมูลผู้ป่วยเป็นความลับ</strong>
+          <p>ใช้ไฟล์เฉพาะงานที่อนุมัติ การโพสต์หรือส่งต่อข้อมูลที่ระบุตัวผู้ป่วยได้ให้ผู้ไม่มีสิทธิ์อาจผิดกฎหมายคุ้มครองข้อมูลส่วนบุคคล (PDPA) รวมถึงการแชร์ภาพหน้าจอในกลุ่มแชตภายใน</p>
+        </div>
+        <h3>เมื่อยื่นคำขอ</h3>
+        <p>ระบบเก็บข้อมูลผู้ขอ ช่องทางติดต่อ รายละเอียดคำขอ และประวัติสถานะใน Google&nbsp;Sheets และส่งรายละเอียดคำขอให้ฝ่ายสารสนเทศผ่าน OpenBot เพื่อพิจารณาและติดตามงาน</p>
+        <p><strong>ระบุเฉพาะเกณฑ์ที่ต้องการ</strong> อย่าใส่ชื่อผู้ป่วย เลข HN หรือเลขบัตรประชาชนจริงในคำขอ</p>
+        <details class="notice-more">
+          <summary>สิทธิของคุณและกฎหมายที่เกี่ยวข้อง</summary>
+          <p>การกดรับทราบไม่ได้ให้สิทธิ์เปิดเผยข้อมูลผู้ป่วย เก็บไฟล์ในที่จำกัดสิทธิ์ หากส่งผิดคนหรือไฟล์รั่วไหล ให้แจ้งฝ่ายสารสนเทศทันที</p>
+          <p>เมื่อกดเข้าสู่ระบบ เว็บจะส่งชื่อผู้ใช้และรหัสผ่าน HOSxP ผ่านการเชื่อมต่อที่เข้ารหัสไปยัง Google Apps Script เพื่อตรวจสอบกับข้อมูลบัญชีที่ซิงก์ไว้ ระบบไม่บันทึกรหัสผ่านในประวัติการรับทราบ</p>
+          <p>ช่องค้นหาเจ้าหน้าที่แสดงชื่อ ตำแหน่ง และหน่วยงาน หากยื่นแทน ระบบจะบันทึกทั้งผู้ยื่นและผู้ขอ</p>
+          <p>หากยังไม่รับทราบ จะเข้าใช้ระบบไม่ได้ เมื่อเข้าใช้แล้ว ระบบเก็บสถานะการเข้าสู่ระบบในเบราว์เซอร์ได้สูงสุด 12 ชั่วโมง ควรออกจากระบบทุกครั้งเมื่อใช้เครื่องส่วนกลาง</p>
+          <p>เวลา 12 ชั่วโมงเป็นอายุการเข้าสู่ระบบเท่านั้น ระบบนี้ไม่มีการลบคำขอและบันทึกการเข้าใช้ในชีตโดยอัตโนมัติ</p>
+          <p>คุณขอเข้าถึง รับสำเนา โอน แก้ไข ลบ คัดค้าน หรือจำกัดการใช้ข้อมูลของคุณ และร้องเรียนได้ตามเงื่อนไขกฎหมาย หากใช้ความยินยอมเป็นฐาน คุณถอนความยินยอมได้</p>
+          <p>สอบถามระยะเวลาเก็บข้อมูล แจ้งเหตุ หรือขอใช้สิทธิได้ที่โรงพยาบาลนาคู 319 หมู่ 9 ต.นาคู อ.นาคู จ.กาฬสินธุ์ 46160 โทร <a href="tel:043126920">043-126-920</a> ขอประสานฝ่ายสารสนเทศ</p>
+          <ul>
+            <li><a href="https://www.nationalhealth.or.th/page/statute7" target="_blank" rel="noopener noreferrer">พ.ร.บ.สุขภาพแห่งชาติ พ.ศ. 2550 มาตรา 7</a></li>
+            <li><a href="https://www.ccit.go.th/pdpa/document/law_pdpa_2562.pdf#page=13" target="_blank" rel="noopener noreferrer">พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 (PDPA) มาตรา 26 และ 27</a></li>
+          </ul>
+        </details>
+      </div>
+      <div class="notice-actions">
+        <button type="button" class="btn btn-secondary" id="notice-decline">ยังไม่เข้าใช้</button>
+        <button type="button" class="btn btn-primary" id="notice-confirm">รับทราบและเข้าใช้</button>
+      </div>
+    </dialog>
 
     <!-- ==================== APP ==================== -->
     <div id="app-shell" class="container hidden">
@@ -233,6 +279,7 @@
               <li>ฝ่ายสารสนเทศตรวจสอบคำขอ หากต้องการข้อมูลเพิ่มจะติดต่อกลับตามเบอร์ที่ให้ไว้</li>
               <li>เมื่ออนุมัติแล้วจึงเริ่มจัดทำรายงาน ดูความคืบหน้าได้ที่หน้าติดตามสถานะ</li>
               <li id="receipt-delivery-step">รับไฟล์รายงานตามช่องทางที่เลือกไว้</li>
+              <li>เก็บไฟล์ให้ปลอดภัย ใช้ตามที่อนุมัติ และอย่าส่งข้อมูลผู้ป่วยให้ผู้ไม่มีสิทธิ์</li>
             </ol>
           </div>
 
@@ -278,7 +325,7 @@
             </ol>
           </nav>
 
-          <form id="request-form" class="form-panel" novalidate>
+          <form id="request-form" class="form-panel" autocomplete="off" novalidate>
             <input type="text" name="website" id="f-website" class="honeypot" tabindex="-1" autocomplete="off" aria-hidden="true">
 
             <!-- ============ STEP 1 ============ -->
@@ -287,7 +334,7 @@
                 <span class="step-icon t-blue" aria-hidden="true"><svg class="icon"><use href="#i-user"/></svg></span>
                 <div>
                   <h2 id="step1-h" tabindex="-1">ผู้ขอข้อมูล</h2>
-                  <p>ใช้สำหรับติดต่อกลับและส่งไฟล์เท่านั้น ผู้อื่นไม่เห็นเบอร์โทรและช่องทางติดต่อของคุณ</p>
+                  <p>ฝ่ายสารสนเทศใช้ข้อมูลนี้เพื่อติดต่อกลับและนัดหมายการส่งไฟล์</p>
                 </div>
               </header>
 
@@ -304,7 +351,7 @@
                 <div class="field">
                   <label for="f-name">ชื่อ-สกุล <span class="req">*</span></label>
                   <input type="text" id="f-name" required placeholder="พิมพ์ชื่อเพื่อค้นหา">
-                  <div class="hint" id="name-hint">ยื่นแทนเพื่อนร่วมงานได้ โดยค้นหาชื่อในช่องนี้</div>
+                  <div class="hint" id="name-hint">หากยื่นแทน ให้ค้นหาชื่อผู้ขอและกรอกช่องทางติดต่อให้ตรงคน บัญชีที่ยื่นจะใช้ติดตามงาน</div>
                 </div>
                 <div class="field">
                   <label for="f-position">ตำแหน่ง <span class="req">*</span></label>
@@ -316,7 +363,7 @@
                 </div>
                 <div class="field">
                   <label for="f-phone">เบอร์โทรศัพท์ <span class="req">*</span></label>
-                  <input type="tel" id="f-phone" required placeholder="มือถือหรือเบอร์ภายใน">
+                  <input type="tel" id="f-phone" maxlength="60" required placeholder="มือถือหรือเบอร์ภายใน">
                   <div class="hint" id="phone-hint"></div>
                 </div>
               </div>
@@ -333,7 +380,7 @@
                 </div>
                 <div class="field" id="delivery-contact-wrap">
                   <label for="f-delivery-contact" id="delivery-contact-label">ชื่อ LINE หรือกลุ่ม LINE <span class="req" id="delivery-contact-req">*</span></label>
-                  <input type="text" id="f-delivery-contact">
+                  <input type="text" id="f-delivery-contact" maxlength="220">
                   <div class="hint" id="delivery-contact-hint"></div>
                 </div>
               </div>
@@ -345,13 +392,13 @@
                 <span class="step-icon t-coral" aria-hidden="true"><svg class="icon"><use href="#i-pen"/></svg></span>
                 <div>
                   <h2 id="step2-h" tabindex="-1">เรื่องที่ขอ</h2>
-                  <p>บอกว่าต้องการรายงานอะไร นำไปใช้ทำอะไร และต้องการเมื่อไร</p>
+                  <p>ระบุเฉพาะเกณฑ์ที่ต้องการ ห้ามใส่ชื่อ เลข HN หรือเลขบัตรของผู้ป่วยจริงในคำขอและไฟล์ตัวอย่าง</p>
                 </div>
               </header>
 
               <div class="field">
                 <label for="f-title">ชื่อรายงาน <span class="req">*</span></label>
-                <input type="text" id="f-title" required placeholder="เช่น จำนวนผู้ป่วยเบาหวาน อ.นาคู ปีงบ 2569">
+                <input type="text" id="f-title" maxlength="300" required placeholder="เช่น จำนวนผู้ป่วยเบาหวาน อ.นาคู ปีงบ 2569">
               </div>
 
               <div class="field" id="grp-category" role="radiogroup" aria-labelledby="lbl-category">
@@ -455,7 +502,7 @@
 
               <div class="field">
                 <label for="f-purpose">นำข้อมูลไปใช้ทำอะไร <span class="req">*</span></label>
-                <textarea id="f-purpose" rows="3" required placeholder="อธิบายสั้นๆ หรือกดเลือกด้านล่าง"></textarea>
+                <textarea id="f-purpose" rows="3" maxlength="1000" required placeholder="อธิบายสั้นๆ หรือกดเลือกด้านล่าง"></textarea>
                 <div class="chips" id="purpose-chips" aria-label="ตัวอย่างวัตถุประสงค์">
                   <button type="button" class="chip" data-add="ใช้ตอบตัวชี้วัดและแบบประเมินคุณภาพ (HA)">ประเมินคุณภาพ HA</button>
                   <button type="button" class="chip" data-add="ใช้จัดทำรายงานส่ง สสจ. / เขตสุขภาพ">รายงาน สสจ. / เขต</button>
@@ -489,7 +536,7 @@
               </div>
               <div class="field hidden" id="urgency-wrap">
                 <label for="f-urgency-reason">เหตุผลที่ต้องการด่วนภายใน 2 วัน <span class="req">*</span></label>
-                <input type="text" id="f-urgency-reason" placeholder="เช่น ใช้ประชุมพรุ่งนี้เช้า">
+                  <input type="text" id="f-urgency-reason" maxlength="400" placeholder="เช่น ใช้ประชุมพรุ่งนี้เช้า">
               </div>
 
               <details class="more" id="more-step2">
@@ -516,7 +563,7 @@
                   </div>
                   <div class="field full">
                     <label for="f-ref-link">ตัวอย่างตารางหรือรายงานเดิม</label>
-                    <input type="text" id="f-ref-link" placeholder="รหัสคำขอเดิม ชื่อรายงาน หรือลิงก์ Google Drive">
+                    <input type="text" id="f-ref-link" maxlength="400" placeholder="รหัสคำขอเดิม ชื่อรายงาน หรือลิงก์ตัวอย่างที่ลบข้อมูลผู้ป่วยแล้ว">
                   </div>
                 </div>
               </details>
@@ -683,7 +730,7 @@
                   </div>
                   <div class="field full">
                     <label for="f-extra">เงื่อนไขอื่นๆ</label>
-                    <textarea id="f-extra" rows="3" placeholder="เช่น ชื่อแพทย์ หรือคอลัมน์พิเศษที่ต้องการในตาราง"></textarea>
+                <textarea id="f-extra" rows="3" maxlength="2000" placeholder="เช่น ชื่อแพทย์ หรือคอลัมน์พิเศษที่ต้องการในตาราง"></textarea>
                   </div>
                 </div>
               </details>
@@ -726,19 +773,19 @@
               <div id="panel-individual" class="hidden">
                 <div class="alert warn">
                   <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
-                  <div>ข้อมูลส่วนบุคคลอยู่ภายใต้กฎหมายคุ้มครองข้อมูลส่วนบุคคล (PDPA) เลือกเฉพาะคอลัมน์ที่จำเป็น ไฟล์จะส่งผ่านช่องทางที่ปลอดภัยและไม่อัปโหลดขึ้นเว็บนี้</div>
+                  <div>ขอเฉพาะคอลัมน์ที่จำเป็น ไม่กรอกข้อมูลผู้ป่วยจริง ฝ่ายสารสนเทศต้องตรวจสิทธิ์และตกลงช่องทางรับไฟล์ที่ปลอดภัยก่อนส่ง</div>
                 </div>
                 <div class="field" id="grp-cols" role="group" aria-labelledby="lbl-cols">
                   <span class="label" id="lbl-cols">คอลัมน์ที่จำเป็น <span class="req">*</span></span>
                   <div class="checks">
-                    <label><input type="checkbox" name="ind_cols" value="HN" checked><span>HN</span></label>
+                    <label><input type="checkbox" name="ind_cols" value="HN"><span>HN</span></label>
                     <label><input type="checkbox" name="ind_cols" value="AN (เลขผู้ป่วยใน)"><span>AN (ผู้ป่วยใน)</span></label>
                     <label><input type="checkbox" name="ind_cols" value="ชื่อ-สกุล"><span>ชื่อ-สกุล</span></label>
                     <label><input type="checkbox" name="ind_cols" value="เลขบัตรประชาชน (CID)"><span>เลขบัตรประชาชน (เฉพาะที่จำเป็นมาก)</span></label>
-                    <label><input type="checkbox" name="ind_cols" value="เพศ/อายุ" checked><span>เพศ / อายุ</span></label>
-                    <label><input type="checkbox" name="ind_cols" value="วันที่รับบริการ/แอดมิท" checked><span>วันที่รับบริการ</span></label>
+                    <label><input type="checkbox" name="ind_cols" value="เพศ/อายุ"><span>เพศ / อายุ</span></label>
+                    <label><input type="checkbox" name="ind_cols" value="วันที่รับบริการ/แอดมิท"><span>วันที่รับบริการ</span></label>
                     <label><input type="checkbox" name="ind_cols" value="สิทธิการรักษา"><span>สิทธิการรักษา</span></label>
-                    <label><input type="checkbox" name="ind_cols" value="รหัสโรค (ICD-10)" checked><span>รหัสโรค</span></label>
+                    <label><input type="checkbox" name="ind_cols" value="รหัสโรค (ICD-10)"><span>รหัสโรค</span></label>
                     <label><input type="checkbox" name="ind_cols" value="ที่อยู่ (หมู่/ตำบล)"><span>ที่อยู่ (หมู่ / ตำบล)</span></label>
                     <label><input type="checkbox" name="ind_cols" value="เบอร์โทรผู้ป่วย"><span>เบอร์โทรผู้ป่วย</span></label>
                     <label><input type="checkbox" name="ind_cols" value="ผลแล็บ / ยา / หัตถการ"><span>ผลแล็บ / ยา / หัตถการ</span></label>
@@ -748,15 +795,16 @@
                 <div class="grid">
                   <div class="field">
                     <label for="f-pdpa-approval-type">สถานะการอนุมัติจากหัวหน้า <span class="req">*</span></label>
-                    <select id="f-pdpa-approval-type">
+                    <select id="f-pdpa-approval-type" required>
+                      <option value="" selected disabled>เลือกสถานะการอนุมัติ</option>
                       <option value="หัวหน้าหน่วยงานรับทราบและเห็นชอบแล้ว">หัวหน้ารับทราบและเห็นชอบแล้ว</option>
                       <option value="มีบันทึกข้อความอนุมัติแล้ว">มีบันทึกข้อความอนุมัติแล้ว</option>
                       <option value="อยู่ระหว่างขออนุมัติ / ขอให้ฝ่ายสารสนเทศพิจารณา">อยู่ระหว่างขออนุมัติ</option>
                     </select>
                   </div>
                   <div class="field">
-                    <label for="f-pdpa-memo-no">เลขที่บันทึกข้อความ <span class="opt">ไม่บังคับ</span></label>
-                    <input type="text" id="f-pdpa-memo-no" placeholder="เช่น กส 0033.301/123">
+                    <label for="f-pdpa-memo-no">เลขที่บันทึกข้อความ <span class="opt" id="memo-requirement">ระบุเมื่อมีบันทึกอนุมัติ</span></label>
+                    <input type="text" id="f-pdpa-memo-no" maxlength="150" placeholder="เช่น กส 0033.301/123">
                   </div>
                 </div>
               </div>
@@ -808,7 +856,7 @@
               <div class="field hidden" id="pdpa-ack-wrap">
                 <label class="check-row consent">
                   <input type="checkbox" id="f-pdpa-ack">
-                  <span>ข้าพเจ้ารับรองว่าจะใช้ข้อมูลตามวัตถุประสงค์ที่ขอเท่านั้น ไม่เผยแพร่ต่อบุคคลภายนอก และลบไฟล์เมื่อใช้งานเสร็จ <span class="req">*</span></span>
+                  <span>ข้าพเจ้าจะใช้ข้อมูลเฉพาะงานที่ได้รับอนุมัติ เก็บไฟล์ให้ปลอดภัย ไม่ส่งต่อหรือเผยแพร่ข้อมูลผู้ป่วยให้ผู้ไม่มีสิทธิ์ และลบสำเนาเมื่อหมดความจำเป็นตามระเบียบโรงพยาบาล <span class="req">*</span></span>
                 </label>
               </div>
             </section>
@@ -832,13 +880,13 @@
         <div class="page-head hero hero-track">
             <div class="hero-text">
               <h1>ติดตามสถานะ</h1>
-              <p>ดูความคืบหน้าของคำขอ หน้านี้ไม่แสดงเบอร์ติดต่อและไม่มีข้อมูลผู้ป่วย</p>
+              <p id="tracking-scope">ติดตามคำขอที่ยื่นด้วยบัญชีนี้ หากไม่พบใบเดิม ให้แจ้งรหัสคำขอกับฝ่ายสารสนเทศ</p>
             </div>
             <svg class="hero-art" viewBox="0 0 330 230" aria-hidden="true" focusable="false"><use href="#art-mascot" x="66" y="4" width="226" height="217"/><use href="#art-lens" x="6" y="98" width="116" height="116"/><g color="#ff7557"><use href="#art-spark" x="292" y="30" width="32" height="32"/></g></svg>
           </div>
 
         <div id="my-recent-box" class="recent hidden">
-          <span class="label">ยื่นล่าสุดจากเครื่องนี้</span>
+              <span class="label">ยื่นล่าสุดในรอบนี้</span>
           <div class="chips" id="my-recent-chips"></div>
         </div>
 
@@ -911,7 +959,8 @@
       </section>
 
       <footer class="site-footer">
-        <p>ฝ่ายสารสนเทศ โรงพยาบาลนาคู จังหวัดกาฬสินธุ์ <span class="ver">เวอร์ชัน 5.1</span></p>
+        <p>ฝ่ายสารสนเทศ โรงพยาบาลนาคู จังหวัดกาฬสินธุ์ <span class="ver">เวอร์ชัน 5.2</span></p>
+        <button type="button" class="notice-link" data-open-notice>ข้อควรทราบและการรักษาความลับ</button>
         <p class="sys-line" id="api-status-badge"><span class="conn-dot" id="api-dot"></span><span id="api-status-text">กำลังตรวจสอบการเชื่อมต่อ</span></p>
         <p class="sys-line" id="lookup-status-badge">กำลังโหลดรายการค้นหา</p>
       </footer>
@@ -962,7 +1011,7 @@
           </div>
           <div class="field">
             <label for="am-note">ข้อความถึงผู้ขอ</label>
-            <textarea id="am-note" rows="3" placeholder="ผู้ขอจะเห็นข้อความนี้ในหน้าติดตามสถานะ"></textarea>
+            <textarea id="am-note" rows="3" maxlength="1000" placeholder="ผู้ยื่นจะเห็นข้อความนี้ ห้ามใส่ข้อมูลผู้ป่วยหรือลิงก์ไฟล์ผู้ป่วย"></textarea>
             <div class="chips" id="am-note-chips" aria-label="ข้อความสำเร็จรูป">
               <button type="button" class="chip" data-status="approved" data-note="อนุมัติแล้ว อยู่ระหว่างตรวจสอบและดึงข้อมูลจาก HOSxP">อนุมัติ กำลังทำ</button>
               <button type="button" class="chip" data-status="completed" data-note="จัดทำรายงานเสร็จเรียบร้อยแล้ว ส่งไฟล์ให้ผู้ขอตามช่องทางที่ระบุแล้ว">เสร็จและส่งไฟล์แล้ว</button>
@@ -970,6 +1019,7 @@
               <button type="button" class="chip" data-status="rejected" data-note="ไม่สามารถอนุมัติได้ เนื่องจากข้อมูลอยู่นอกขอบเขตที่อนุญาตหรือข้อมูลไม่ครบถ้วน">ไม่อนุมัติ</button>
             </div>
           </div>
+          <div id="am-privacy" class="alert warn hidden">คำขอรายบุคคล โปรดตรวจเอกสารอนุมัติ ผู้รับตัวจริง และช่องทางส่งไฟล์ที่จำกัดสิทธิ์ก่อนดำเนินการ ห้ามใส่ลิงก์ไฟล์ผู้ป่วยลงในหมายเหตุ</div>
           <div id="am-error" class="alert danger hidden" role="alert"></div>
         </div>
         <h3>รายละเอียดคำขอ</h3>
@@ -1020,8 +1070,8 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="config.js?v=5.1.0"></script>
-  <script src="combobox.js?v=5.1.0"></script>
-  <script src="app.js?v=5.1.0"></script>
+  <script src="config.js?v=5.2.0"></script>
+  <script src="combobox.js?v=5.2.0"></script>
+  <script src="app.js?v=5.2.0"></script>
 </body>
 </html>
