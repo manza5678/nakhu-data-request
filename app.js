@@ -1,6 +1,23 @@
-/* Nakhu Hospital Data Request Portal v5.2 - entry acknowledgement and private tracking */
+/* Nakhu Hospital Data Request Portal v5.3 - embedded step-by-step video guide */
 (function () {
   'use strict';
+
+  const GUIDE_CHAPTERS = [
+    { id: 'open',   t: 22.5,   time: '0:22', label: 'เข้าเว็บ' },
+    { id: 'notice', t: 31.95,  time: '0:32', label: 'ข้อควรทราบก่อนใช้' },
+    { id: 'login',  t: 46,     time: '0:46', label: 'ล็อกอิน' },
+    { id: 'step1',  t: 69,     time: '1:09', label: 'ขั้น 1 ผู้ขอข้อมูล' },
+    { id: 'step2',  t: 86.55,  time: '1:26', label: 'ขั้น 2 เรื่องที่ขอ' },
+    { id: 'step3',  t: 113.25, time: '1:53', label: 'ขั้น 3 ขอบเขตข้อมูล' },
+    { id: 'step4',  t: 138.35, time: '2:18', label: 'ขั้น 4 รูปแบบผลลัพธ์' },
+    { id: 'step5',  t: 158.5,  time: '2:38', label: 'ขั้น 5 ตรวจสอบและส่ง' },
+    { id: 'code',   t: 171.4,  time: '2:51', label: 'รับรหัสคำขอ' },
+    { id: 'track',  t: 180.05, time: '3:00', label: 'ติดตามสถานะ' },
+    { id: 'file',   t: 207,    time: '3:27', label: 'หลังได้ไฟล์แล้ว' },
+    { id: 'recap',  t: 215.25, time: '3:35', label: 'ทบทวนทั้งหมด' }
+  ];
+  let guideInlinePlayer = null;
+  let guideModalPlayer = null;
 
   const API_URL = (window.NAKHU_CONFIG && window.NAKHU_CONFIG.API_URL || '').trim();
   const STATUS_META = {
@@ -187,6 +204,7 @@
     if (!el.classList.contains('open')) return;
     el.classList.remove('open');
     if (id === 'detail-modal') trackOpenSequence++;
+    if (id === 'guide-modal' && guideModalPlayer) guideModalPlayer.pause();
     document.body.classList.remove('modal-open');
     if (id === 'webhook-modal') {
       const inp = $('wh-secret-input');
@@ -203,7 +221,7 @@
     if (!el) return;
     if (e.key === 'Escape') { closeModal(el.id); return; }
     if (e.key !== 'Tab') return;
-    const items = Array.from(el.querySelectorAll('button, input, select, textarea, a[href]'))
+    const items = Array.from(el.querySelectorAll('button, input, select, textarea, a[href], video[controls]'))
       .filter((x) => !x.disabled && x.offsetParent !== null);
     if (!items.length) return;
     const first = items[0];
@@ -224,16 +242,18 @@
   }
 
   function showTab(tab) {
-    if (!['request', 'track', 'admin'].includes(tab)) tab = 'request';
+    if (!['request', 'track', 'guide', 'admin'].includes(tab)) tab = 'request';
     if (tab === 'admin' && $('tab-btn-admin').classList.contains('hidden')) tab = 'request';
+    if (currentTab === 'guide' && tab !== 'guide' && guideInlinePlayer) guideInlinePlayer.pause();
     currentTab = tab;
-    ['request', 'track', 'admin'].forEach((t) => {
+    ['request', 'track', 'guide', 'admin'].forEach((t) => {
       $('view-' + t).classList.toggle('active', t === tab);
       $('tab-btn-' + t).classList.toggle('active', t === tab);
       if (t === tab) $('tab-btn-' + t).setAttribute('aria-current', 'page');
       else $('tab-btn-' + t).removeAttribute('aria-current');
     });
     if (tab === 'track') loadPublicRequests();
+    else if (tab === 'guide' && guideInlinePlayer) guideInlinePlayer.prepare();
     else if (tab === 'admin' && isCurrentUserAdmin()) loadAdminRequests();
   }
 
@@ -251,6 +271,7 @@
     closeModal('admin-modal');
     closeModal('detail-modal');
     closeModal('webhook-modal');
+    closeModal('guide-modal');
     const s = ev.state || { tab: location.hash.slice(1) || 'request', step: currentStep };
     if (s.tab === 'request') {
       setReceiptOpen(Boolean(s.receipt && lastReceiptId));
@@ -871,6 +892,8 @@
     closeModal('admin-modal');
     closeModal('detail-modal');
     closeModal('webhook-modal');
+    closeModal('guide-modal');
+    if (guideInlinePlayer) guideInlinePlayer.pause();
     currentUser = null;
     setStaffDirectoryItems([]);
     cachedPublicItems = [];
@@ -2108,6 +2131,169 @@
     }
   }
 
+  /* ==================== IN-PAGE VIDEO GUIDE ==================== */
+  function createGuidePlayer(opts) {
+    const clip = $(opts.videoId);
+    const cover = $(opts.coverId);
+    const say = $(opts.sayId);
+    const end = $(opts.endId);
+    const topicsEl = $(opts.topicsId);
+    const playerBox = $(opts.playerId);
+    const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let start = 0;
+    let target = null;
+    let srcReady = false;
+
+    const playSvg = '<svg class="gt-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.600a1.500 1.500 0 012.300-1.300l12.300 8.400a1.500 1.500 0 010 2.600L8.300 21.700A1.500 1.500 0 016 20.400z"/></svg>';
+    topicsEl.innerHTML = GUIDE_CHAPTERS.map((ch) =>
+      `<li><button type="button" data-guide-id="${ch.id}" data-t="${ch.t}"><time>${ch.time}</time><span>${escapeHtml(ch.label)}</span>${playSvg}</button></li>`
+    ).join('');
+    const rows = Array.from(topicsEl.querySelectorAll('button[data-t]'));
+
+    function ensureSrc() {
+      if (srcReady) return;
+      const src = clip.dataset.src;
+      if (src && !clip.getAttribute('src')) clip.setAttribute('src', src);
+      srcReady = true;
+    }
+
+    function ask(text, bad) {
+      say.textContent = text;
+      say.classList.toggle('bad', Boolean(bad));
+      clip.controls = false;
+      end.hidden = true;
+      cover.hidden = false;
+    }
+
+    function seek() {
+      if (target !== null && clip.readyState >= 1) {
+        clip.currentTime = target;
+        target = null;
+      }
+    }
+
+    function mark() {
+      let now = -1;
+      const t = target === null ? clip.currentTime : target;
+      rows.forEach((b, i) => { if (+b.dataset.t <= t + 0.3) now = i; });
+      rows.forEach((b, i) => {
+        if (i === now && !clip.ended) b.setAttribute('aria-current', 'true');
+        else b.removeAttribute('aria-current');
+      });
+    }
+
+    function play(t, fallbackLabel) {
+      ensureSrc();
+      if (opts.onBeforePlay) opts.onBeforePlay();
+      cover.hidden = true;
+      end.hidden = true;
+      clip.controls = true;
+      if (clip.error) clip.load();
+      if (t !== undefined) {
+        target = t;
+        seek();
+      }
+      mark();
+      clip.focus({ preventScroll: true });
+      const p = clip.play();
+      if (p && p.catch) {
+        p.catch((e) => {
+          if (e && e.name === 'NotAllowedError') {
+            ask(fallbackLabel ? 'กดดู ' + fallbackLabel : 'กดเพื่อดูคลิป');
+          }
+        });
+      }
+    }
+
+    function pause() {
+      try { if (!clip.paused) clip.pause(); } catch (e) {}
+    }
+
+    function prepare(topicId) {
+      const ch = GUIDE_CHAPTERS.find((c) => c.id === topicId);
+      start = ch ? ch.t : 0;
+      if (!srcReady || (clip.paused && !clip.ended && cover.hidden && clip.currentTime === 0)) {
+        ask(ch ? 'กดดู ' + ch.label : 'กดเพื่อดูคลิป');
+      }
+    }
+
+    function playTopic(topicId) {
+      const ch = GUIDE_CHAPTERS.find((c) => c.id === topicId);
+      start = ch ? ch.t : 0;
+      play(start, ch ? ch.label : '');
+    }
+
+    cover.addEventListener('click', () => {
+      play(clip.error && clip.currentTime ? clip.currentTime : start);
+    });
+    $(opts.againId).addEventListener('click', () => play(0));
+    $(opts.startId).addEventListener('click', () => {
+      play(0);
+      if (opts.scrollOnTopic) playerBox.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+    });
+
+    rows.forEach((b) => {
+      b.addEventListener('click', () => {
+        play(+b.dataset.t, b.querySelector('span').textContent);
+        if (opts.scrollOnTopic) playerBox.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+      });
+    });
+
+    clip.addEventListener('play', () => {
+      if (opts.onBeforePlay) opts.onBeforePlay();
+    });
+    clip.addEventListener('loadedmetadata', seek);
+    clip.addEventListener('timeupdate', mark);
+    clip.addEventListener('seeked', mark);
+    clip.addEventListener('ended', () => {
+      if (clip.webkitDisplayingFullscreen && clip.webkitExitFullscreen) clip.webkitExitFullscreen();
+      else if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
+      clip.controls = false;
+      end.hidden = false;
+      mark();
+    });
+    clip.addEventListener('error', () => {
+      ask('เปิดคลิปไม่ได้ เช็กสัญญาณเน็ตแล้วกดใหม่อีกครั้ง', true);
+    });
+
+    ask('กดเพื่อดูคลิป');
+    return { play, playTopic, pause, prepare };
+  }
+
+  function initVideoGuides() {
+    guideInlinePlayer = createGuidePlayer({
+      videoId: 'guide-inline-video',
+      coverId: 'guide-inline-cover',
+      sayId: 'guide-inline-say',
+      endId: 'guide-inline-end',
+      topicsId: 'guide-inline-topics',
+      playerId: 'guide-inline-player',
+      againId: 'guide-inline-again',
+      startId: 'guide-inline-start',
+      scrollOnTopic: true,
+      onBeforePlay: () => { if (guideModalPlayer) guideModalPlayer.pause(); }
+    });
+    guideModalPlayer = createGuidePlayer({
+      videoId: 'guide-modal-video',
+      coverId: 'guide-modal-cover',
+      sayId: 'guide-modal-say',
+      endId: 'guide-modal-end',
+      topicsId: 'guide-modal-topics',
+      playerId: 'guide-modal-player',
+      againId: 'guide-modal-again',
+      startId: 'guide-modal-start',
+      scrollOnTopic: false,
+      onBeforePlay: () => { if (guideInlinePlayer) guideInlinePlayer.pause(); }
+    });
+  }
+
+  function openGuideModal(topicId) {
+    const ch = GUIDE_CHAPTERS.find((c) => c.id === topicId);
+    $('gm-title').textContent = ch ? ('คลิปสอน: ' + ch.label) : 'คลิปขั้นตอนการขอข้อมูล';
+    openModal('guide-modal');
+    if (guideModalPlayer) guideModalPlayer.playTopic(ch ? ch.id : 'start');
+  }
+
   /* ==================== INIT ==================== */
   function resetAllDynamicFields() {
     $('clinic-detail-wrap').classList.add('hidden');
@@ -2374,7 +2560,16 @@
     $('btn-close-modal').addEventListener('click', () => closeModal('detail-modal'));
     $('btn-close-admin-modal').addEventListener('click', () => closeModal('admin-modal'));
     $('btn-close-webhook-modal').addEventListener('click', () => closeModal('webhook-modal'));
-    ['detail-modal', 'admin-modal', 'webhook-modal'].forEach((id) => {
+    $('btn-close-guide-modal').addEventListener('click', () => closeModal('guide-modal'));
+    $('guide-modal-done').addEventListener('click', () => closeModal('guide-modal'));
+    $('guide-inline-go-request').addEventListener('click', () => switchTab('request'));
+    $('guide-side-to-request').addEventListener('click', () => switchTab('request'));
+    $('guide-side-to-track').addEventListener('click', () => switchTab('track'));
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-open-guide]');
+      if (btn) openGuideModal(btn.dataset.openGuide || 'start');
+    });
+    ['detail-modal', 'admin-modal', 'webhook-modal', 'guide-modal'].forEach((id) => {
       $(id).addEventListener('mousedown', (e) => { if (e.target === $(id)) closeModal(id); });
     });
     document.addEventListener('keydown', trapModalFocus);
@@ -2430,6 +2625,7 @@
     sessionStorage.removeItem('nakhu_admin_pin');
   } catch (e) {}
   initTheme();
+  initVideoGuides();
   initDynamicDatePresets();
   initComboboxes();
   bindEvents();
