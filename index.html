@@ -8,14 +8,14 @@
   <title>ระบบคำขอข้อมูล | โรงพยาบาลนาคู จังหวัดกาฬสินธุ์</title>
   <meta name="description" content="ระบบยื่นคำขอข้อมูลและติดตามสถานะรายงานสารสนเทศทางการแพทย์ โรงพยาบาลนาคู จังหวัดกาฬสินธุ์">
   <meta name="theme-color" content="#2f4bff">
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=5.3.0">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=5.4.0">
   <script>
     try { document.documentElement.setAttribute('data-theme', localStorage.getItem('nakhu_theme_v1') || 'light'); } catch (e) {}
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600&family=Mitr:wght@500;600&display=swap">
-  <link rel="stylesheet" href="styles.css?v=5.3.0">
+  <link rel="stylesheet" href="styles.css?v=5.4.0">
 </head>
 <body>
   <!-- Icon sprite -->
@@ -102,7 +102,7 @@
   <header class="topbar hidden" id="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#request" onclick="switchTab('request');return false;">
-        <img class="brand-logo" src="icon.svg?v=5.3.0" alt="" width="38" height="38">
+        <img class="brand-logo" src="icon.svg?v=5.4.0" alt="" width="38" height="38">
         <span class="brand-text">
           <span class="brand-title">ระบบคำขอข้อมูล</span>
           <span class="brand-sub">โรงพยาบาลนาคู จังหวัดกาฬสินธุ์</span>
@@ -112,7 +112,7 @@
       <nav class="nav-tabs hidden" id="main-nav-tabs" aria-label="เมนูหลัก">
         <button type="button" class="nav-tab active" data-tab="request" id="tab-btn-request" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-plus-doc"/></svg>ยื่นคำขอ</button>
         <button type="button" class="nav-tab" data-tab="track" id="tab-btn-track"><svg class="icon" aria-hidden="true"><use href="#i-route"/></svg>ติดตามสถานะ</button>
-        <button type="button" class="nav-tab" data-tab="guide" id="tab-btn-guide"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>คลิปขั้นตอน</button>
+        <button type="button" class="nav-tab nav-tab-guide" data-tab="guide" id="tab-btn-guide"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>คลิปขั้นตอน</button>
         <button type="button" class="nav-tab hidden" data-tab="admin" id="tab-btn-admin"><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg>จัดการคำขอ <span class="count hidden" id="admin-pending-pill" title="คำขอที่รอพิจารณา">0</span></button>
       </nav>
 
@@ -130,11 +130,13 @@
     <!-- ==================== SIGN IN ==================== -->
     <section id="auth-gate" class="auth-gate">
       <div class="auth-art">
-        <div class="auth-brand">
-          <img src="icon.svg?v=5.3.0" alt="" width="42" height="42">
-          <span>โรงพยาบาลนาคู</span>
+        <div class="auth-art-top">
+          <div class="auth-brand">
+            <img src="icon.svg?v=5.4.0" alt="" width="42" height="42">
+            <span>โรงพยาบาลนาคู</span>
+          </div>
+          <p class="auth-slogan">ขอข้อมูลง่าย<br>ตามงานได้ทุกขั้น</p>
         </div>
-        <p class="auth-slogan">ขอข้อมูลง่าย<br>ตามงานได้ทุกขั้น</p>
         <svg class="auth-scene" viewBox="0 0 560 430" aria-hidden="true" focusable="false">
           <circle cx="280" cy="250" r="176" fill="#5069ff"/>
           <ellipse cx="280" cy="416" rx="128" ry="11" fill="#1f35cf"/>
@@ -156,6 +158,20 @@
           <g color="#ffd234"><use href="#art-spark" x="228" y="34" width="44" height="44"/></g>
           <g color="#b9a5ff"><use href="#art-spark" x="352" y="94" width="28" height="28"/><use href="#art-spark" x="160" y="376" width="24" height="24"/></g>
         </svg>
+        <button type="button" class="video-showcase auth-video-showcase" data-open-guide="start">
+          <span class="video-showcase-media">
+            <img src="guide/preview.jpg" alt="คลิปสอนวิธีขอข้อมูล โรงพยาบาลนาคู" width="1200" height="630">
+            <span class="video-showcase-dur">3:51 นาที</span>
+          </span>
+          <span class="video-showcase-bar">
+            <span class="video-showcase-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.14v13.72a1.2 1.2 0 001.85 1.01l10.6-6.86a1.2 1.2 0 000-2.02L9.85 4.13A1.2 1.2 0 008 5.14z"/></svg></span>
+            <span class="video-showcase-copy">
+              <strong>คลิปสอนวิธีขอข้อมูลทุกขั้นตอน</strong>
+              <span>กดเล่นบนหน้าเว็บได้เลย • แยก 12 หัวข้อ เลือกดูทีละขั้นได้</span>
+            </span>
+            <span class="video-showcase-cta">ดูคลิปเลย</span>
+          </span>
+        </button>
       </div>
 
       <div class="auth-main">
@@ -196,18 +212,6 @@
             <button type="submit" class="btn btn-primary btn-block" id="btn-login-submit">เข้าสู่ระบบ</button>
             <button type="button" class="notice-link" data-open-notice>อ่านข้อควรทราบอีกครั้ง</button>
           </form>
-
-          <button type="button" class="guide-card" data-open-guide="start">
-            <span class="guide-card-thumb" aria-hidden="true">
-              <img src="guide/cover.jpg" alt="" width="56" height="96" loading="lazy">
-              <span class="guide-card-play"><svg viewBox="0 0 24 24"><path d="M8 5.14v13.72a1.2 1.2 0 001.85 1.01l10.6-6.86a1.2 1.2 0 000-2.02L9.85 4.13A1.2 1.2 0 008 5.14z"/></svg></span>
-            </span>
-            <span class="guide-card-body">
-              <span class="guide-card-kicker">คลิปสอนใช้งาน <span class="guide-dur">3:51 นาที</span></span>
-              <span class="guide-card-title">ดูวิธีขอข้อมูลทุกขั้นตอน</span>
-              <span class="guide-card-desc">กดเล่นบนหน้านี้ได้เลย เลือกดูทีละขั้นได้</span>
-            </span>
-          </button>
 
           <p class="auth-note">เพิ่งเปลี่ยนรหัสผ่าน HOSxP แล้วเข้าไม่ได้ กรุณาแจ้งฝ่ายสารสนเทศให้ปรับบัญชีให้ตรงกัน</p>
           <p class="sys-line" id="login-api-badge"><span class="conn-dot" id="login-api-dot"></span><span id="login-api-text">กำลังตรวจสอบการเชื่อมต่อ</span></p>
@@ -321,10 +325,35 @@
             <div class="hero-text">
               <h1>ยื่นคำขอข้อมูล</h1>
               <p>กรอกทีละขั้น ช่องที่มีเครื่องหมาย <span class="req">*</span> จำเป็นต้องกรอก</p>
-              <button type="button" class="hero-guide-btn" data-open-guide="start"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>ดูคลิปขั้นตอน 3:51</span></button>
             </div>
             <svg class="hero-art" viewBox="0 0 330 230" aria-hidden="true" focusable="false"><use href="#art-mascot" x="66" y="4" width="226" height="217"/><g color="#ffd234"><use href="#art-spark" x="22" y="40" width="38" height="38"/></g><g color="#ff7557"><use href="#art-spark" x="298" y="26" width="26" height="26"/></g></svg>
           </div>
+
+          <section class="guide-spotlight" aria-label="คลิปสอนวิธีขอข้อมูล">
+            <button type="button" class="guide-spotlight-thumb" data-open-guide="start" aria-label="เล่นคลิปสอนวิธีขอข้อมูล ยาว 3 นาที 51 วินาที">
+              <img src="guide/preview.jpg" alt="คลิปสอนวิธีขอข้อมูล โรงพยาบาลนาคู" width="1200" height="630">
+              <span class="video-showcase-dur">3:51 นาที</span>
+            </button>
+            <div class="guide-spotlight-body">
+              <div class="guide-spotlight-kicker">
+                <span class="guide-spotlight-pill">คลิปสอนใช้งาน</span>
+                <span>ยาว 3:51 นาที • มีคำบรรยายในภาพ</span>
+              </div>
+              <h2>ดูวิธีขอข้อมูลทุกขั้นตอน กดเล่นบนหน้านี้ได้เลย</h2>
+              <p>ดูผ่านหน้าเว็บได้ทันที ปิดคลิปแล้วกลับมากรอกต่อได้โดยข้อมูลไม่หาย</p>
+              <div class="guide-spotlight-actions">
+                <button type="button" class="btn guide-play-cta" data-open-guide="start"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>กดเล่นคลิปเลย</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-spotlight-fulltab">ดูเต็มหน้า (12 หัวข้อ)</button>
+              </div>
+              <div class="guide-spotlight-chapters" aria-label="ข้ามไปดูเฉพาะขั้นตอน">
+                <button type="button" class="guide-ch-pill" data-open-guide="step1"><span>ขั้น 1 ผู้ขอ</span><time>1:09</time></button>
+                <button type="button" class="guide-ch-pill" data-open-guide="step2"><span>ขั้น 2 เรื่องที่ขอ</span><time>1:26</time></button>
+                <button type="button" class="guide-ch-pill" data-open-guide="step3"><span>ขั้น 3 ขอบเขต</span><time>1:53</time></button>
+                <button type="button" class="guide-ch-pill" data-open-guide="step4"><span>ขั้น 4 ผลลัพธ์</span><time>2:18</time></button>
+                <button type="button" class="guide-ch-pill" data-open-guide="step5"><span>ขั้น 5 ส่งคำขอ</span><time>2:38</time></button>
+              </div>
+            </div>
+          </section>
 
           <nav class="stepper" aria-label="ขั้นตอนการยื่นคำขอ">
             <div class="stepper-mobile" aria-hidden="true">
@@ -902,7 +931,7 @@
             <div class="hero-text">
               <h1>ติดตามสถานะ</h1>
               <p id="tracking-scope">ติดตามคำขอที่ยื่นด้วยบัญชีนี้ หากไม่พบใบเดิม ให้แจ้งรหัสคำขอกับฝ่ายสารสนเทศ</p>
-              <button type="button" class="hero-guide-btn hero-guide-btn-dark" data-open-guide="track"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>ดูคลิปวิธีติดตาม</span></button>
+              <button type="button" class="hero-guide-btn hero-guide-btn-dark" data-open-guide="track"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>ดูคลิปวิธีติดตาม (3:00)</span></button>
             </div>
             <svg class="hero-art" viewBox="0 0 330 230" aria-hidden="true" focusable="false"><use href="#art-mascot" x="66" y="4" width="226" height="217"/><use href="#art-lens" x="6" y="98" width="116" height="116"/><g color="#ff7557"><use href="#art-spark" x="292" y="30" width="32" height="32"/></g></svg>
           </div>
@@ -1029,7 +1058,7 @@
       </section>
 
       <footer class="site-footer">
-        <p>ฝ่ายสารสนเทศ โรงพยาบาลนาคู จังหวัดกาฬสินธุ์ <span class="ver">เวอร์ชัน 5.3</span></p>
+        <p>ฝ่ายสารสนเทศ โรงพยาบาลนาคู จังหวัดกาฬสินธุ์ <span class="ver">เวอร์ชัน 5.4</span></p>
         <button type="button" class="notice-link" data-open-guide="start">คลิปสอนวิธีใช้งาน</button>
         <button type="button" class="notice-link" data-open-notice>ข้อควรทราบและการรักษาความลับ</button>
         <p class="sys-line" id="api-status-badge"><span class="conn-dot" id="api-dot"></span><span id="api-status-text">กำลังตรวจสอบการเชื่อมต่อ</span></p>
@@ -1142,10 +1171,11 @@
   <!-- Video Guide Modal -->
   <div class="modal-backdrop" id="guide-modal" role="dialog" aria-modal="true" aria-labelledby="gm-title">
     <div class="modal-box modal-guide">
-      <div class="modal-head">
+      <div class="modal-head guide-modal-head">
         <div>
-          <div class="req-code" id="gm-kicker">คลิปสอนวิธีใช้งาน • 3:51 นาที</div>
+          <div class="guide-modal-kicker" id="gm-kicker">คลิปสอนวิธีใช้งาน • 3:51 นาที</div>
           <h2 id="gm-title">คลิปขั้นตอนการขอข้อมูล</h2>
+          <p class="guide-modal-sub hidden" id="gm-sub">ดูวิธีใช้งานสั้นๆ ไม่ถึง 4 นาที มีคำบรรยายในภาพ หรือกดข้ามไปใช้งานได้ทันที</p>
         </div>
         <button type="button" class="icon-btn" id="btn-close-guide-modal" aria-label="ปิด"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
@@ -1158,7 +1188,7 @@
               <span class="guide-say" id="guide-modal-say">กดเพื่อดูคลิป</span>
             </button>
             <div class="guide-end" id="guide-modal-end" hidden>
-              <h2>ครบแล้ว<br>กลับไปกรอกต่อได้เลย</h2>
+              <h2>ครบแล้ว<br>พร้อมเริ่มใช้งานได้เลย</h2>
               <button type="button" class="btn guide-end-go" id="guide-modal-done">กลับไปหน้าเดิม</button>
               <button type="button" class="guide-end-again" id="guide-modal-again">ดูอีกครั้ง</button>
             </div>
@@ -1170,17 +1200,21 @@
               <button type="button" class="btn btn-secondary btn-sm" id="guide-modal-start">เริ่มจาก 0:00</button>
             </div>
             <ol class="guide-topics" id="guide-modal-topics"></ol>
-            <p class="hint guide-modal-note">ข้อมูลในคลิปเป็นข้อมูลสมมติทั้งหมด • ปิดหน้าต่างนี้แล้วกลับไปกรอกต่อได้ทันที</p>
+            <p class="hint guide-modal-note">ข้อมูลในคลิปเป็นข้อมูลสมมติทั้งหมด • ดูจนจบใช้เน็ตราว 20 MB</p>
           </div>
         </div>
+      </div>
+      <div class="modal-foot guide-modal-foot" id="guide-modal-foot">
+        <button type="button" class="btn btn-secondary" id="guide-modal-skip">ข้าม ไม่ดูตอนนี้</button>
+        <button type="button" class="btn guide-play-cta" id="guide-modal-primary"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span id="guide-modal-primary-label">กดเล่นคลิปเลย (3:51)</span></button>
       </div>
     </div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="config.js?v=5.3.0"></script>
-  <script src="combobox.js?v=5.3.0"></script>
-  <script src="app.js?v=5.3.0"></script>
+  <script src="config.js?v=5.4.0"></script>
+  <script src="combobox.js?v=5.4.0"></script>
+  <script src="app.js?v=5.4.0"></script>
 </body>
 </html>
